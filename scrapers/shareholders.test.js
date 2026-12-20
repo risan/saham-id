@@ -13,8 +13,9 @@ test('parseHolders maps IDX holders to contract rows', () => {
   ]);
 });
 
-test('parseHolders rejects a response without a holder list', () => {
+test('parseHolders rejects responses without usable holder rows', () => {
   assert.throws(() => parseHolders('{"Profiles":[]}', '2026-12-20'));
+  assert.throws(() => parseHolders('{"PemegangSaham":[]}', '2026-12-20'));
 });
 
 test('parseDividends extracts official IDX cash dividends', () => {
@@ -56,6 +57,7 @@ test('scrapeCode writes the file and a failed fetch leaves it unchanged', async 
 
   await assert.rejects(scrapeCode({ code: 'BBCA', fetchText: async () => { throw new Error('blocked'); }, dir, date: '2026-12-21' }));
   await assert.rejects(scrapeCode({ code: 'BBCA', fetchText: async () => '{}', dir, date: '2026-12-21' }));
+  await assert.rejects(scrapeCode({ code: 'BBCA', fetchText: async () => '{"PemegangSaham":[]}', dir, date: '2026-12-21' }));
 
   assert.equal(await fs.readFile(file, 'utf8'), stored);
 });

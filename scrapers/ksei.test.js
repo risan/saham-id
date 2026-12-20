@@ -5,16 +5,16 @@ import { HEADER, parseBalanceposText, parseZipLinks } from './ksei.js';
 
 const fixture = await fs.readFile(new URL('./fixtures/ksei-balancepos.txt', import.meta.url), 'utf8');
 
-test('parseZipLinks extracts unique sorted BalanceposEfek links', () => {
+test('parseZipLinks extracts unique sorted archives from the public holding-composition page', () => {
   const html = `
-    <a href="https://www.ksei.co.id/storage/Download/BalanceposEfek20261130.zip">Nov</a>
-    <a href="https://www.ksei.co.id/storage/Download/BalanceposEfek20261030.zip">Oct</a>
-    <a href="https://www.ksei.co.id/storage/Download/BalanceposEfek20261130.zip">Nov dup</a>
+    <a href="/Download/BalanceposEfek20261130.zip">Nov</a>
+    <a href="/Download/BalanceposEfek20261030.zip">Oct</a>
+    <a href="/Download/BalanceposEfek20261130.zip">Nov dup</a>
   `;
 
   assert.deepEqual(parseZipLinks(html), [
-    'https://www.ksei.co.id/storage/Download/BalanceposEfek20261030.zip',
-    'https://www.ksei.co.id/storage/Download/BalanceposEfek20261130.zip',
+    'https://web.ksei.co.id/Download/BalanceposEfek20261030.zip',
+    'https://web.ksei.co.id/Download/BalanceposEfek20261130.zip',
   ]);
 });
 
@@ -32,4 +32,8 @@ test('parseBalanceposText parses EQUITY rows into ISO-dated investor-type column
   assert.equal(row[10], '16850792564');
   assert.equal(row[20], '35602898556');
   assert.equal(row[21], 'KSEI');
+});
+
+test('parseBalanceposText rejects an answer with no equity rows', () => {
+  assert.throws(() => parseBalanceposText('date|code|type\n'), /no equity rows/);
 });

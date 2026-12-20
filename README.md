@@ -1,8 +1,6 @@
 # Saham ID
 
-Open dataset, static API, and web explorer for stocks listed on the Indonesia Stock Exchange (IDX), built with Astro and updated daily via GitHub Actions.
-
-**Live site:** [saham.risanb.com](https://saham.risanb.com) (Indonesian at `/`, English at `/en/`)
+Stock data, a static API, and a web explorer for shares listed on the Indonesia Stock Exchange (IDX), built with Astro. The source tree includes a Cloudflare Worker intended for `saham.risanb.com`; deployment requires the dashboard setup below.
 
 ## Table of Contents
 
@@ -16,90 +14,104 @@ Open dataset, static API, and web explorer for stocks listed on the Indonesia St
 
 ## Get the Data
 
-Everything is free to use with no API key or login:
+Committed CSV and JSON snapshots are stored under `data/`. Start with `data/idx/stocks.csv` for the share registry. Provider terms govern access and reuse of each source's data.
 
-1. **Read directly from this repo** — all raw files are CSV and JSON under `data/`. Start with `data/idx/stocks.csv` for the master list of shares.
-2. **Download ZIP archives** — grab per-folder archives at [saham.risanb.com/download/](https://saham.risanb.com/download/) (`/download/<name>.zip`).
-3. **Call the read-only API** — static JSON and CSV endpoints with open CORS (`Access-Control-Allow-Origin: *`), documented at [saham.risanb.com/api/](https://saham.risanb.com/api/).
+The API and ZIP routes described below are part of the site source. They are available at the target domain only after its Cloudflare Worker has been configured and deployed.
 
 ## What's Included
 
 | Folder / File | Contents | Update Schedule |
 |---|---|---|
-| `data/idx/stocks.csv` | Master list of IDX shares (`code`, name, sector, sub-sector, industry, sub-industry, board, listing date, listed shares, status, delisting date, website) | Daily |
-| `data/idx/prices/<CODE>.csv` | Daily IDX trading summary from 2020-01-02 (OHLC, previous, change, volume, value, frequency, foreign buy/sell, shares, bid/offer, non-regular) | Daily |
-| `data/stock-codes.csv` | Registry of every published share code, mapping renamed/old codes to their current code | Daily |
-| `data/yahoo/prices/<CODE>.csv` | Historical daily OHLCV and `adj_close` from Yahoo Finance for years before IDX's history starts | Daily |
-| `data/corporate-actions/` | Cash dividends (`dividends/<CODE>.csv`) and stock splits (`splits/<CODE>.csv`) from Yahoo Finance and IDX profiles | Daily / Weekly |
-| `data/indices/` | Daily closing levels for IDX indices (`ihsg`, `lq45`, `idx30`, sector/ESG indices) with metadata in `indices.json` | Daily |
-| `data/financials/<CODE>.csv` | Quarterly (YTD cumulative) and annual financial report figures parsed from IDX inline XBRL filings (revenue, net profit, assets, liabilities, equity, EPS) | Weekly (Saturdays) |
-| `data/shareholders/<CODE>.csv` | Public float disclosure from IDX company profiles | Weekly (Sundays) / Monthly |
-| `data/shareholders/investor-types/<CODE>.csv` | Monthly KSEI scripless share ownership split by Local and Foreign investor category | Weekly (Sundays) / Monthly (1st–10th) |
+| `data/idx/stocks.csv` | IDX share registry (`code`, name, sector, sub-sector, industry, sub-industry, board, listing date, listed shares, status, delisting date, website) | Daily when authorized source fetching is enabled |
+| `data/idx/prices/<CODE>.csv` | IDX daily trading summary (OHLC, previous, change, volume, value, frequency, foreign buy/sell, shares, bid/offer, non-regular) | Daily when authorized source fetching is enabled |
+| `data/stock-codes.csv` | Registry of published share codes, mapping renamed or old codes to their current code | Daily when authorized source fetching is enabled |
+| `data/yahoo/prices/<CODE>.csv` | Historical daily OHLCV and adjusted close for years before IDX history starts | Daily when authorized source fetching is enabled; Yahoo restricts redistribution |
+| `data/corporate-actions/` | Cash dividends (`dividends/<CODE>.csv`) and stock splits (`splits/<CODE>.csv`) from IDX and Yahoo Finance | Daily or weekly when authorized source fetching is enabled |
+| `data/indices/` | Daily closing levels for IDX indices (`ihsg`, `lq45`, `idx30`, sector and ESG indices), with metadata in `indices.json` | Daily when authorized source fetching is enabled |
+| `data/financials/<CODE>.csv` | Quarterly (YTD cumulative) and annual financial report figures parsed from IDX filings (revenue, net profit, assets, liabilities, equity, EPS) | Saturdays when authorized source fetching is enabled |
+| `data/shareholders/<CODE>.csv` | IDX company-profile ownership rows. The saved profile data is mostly an aggregate public-float entry; the sampled large-cap profiles do not provide named major holders. IDX provides no publication date for this response, so the CSV date is the fetch date. | Sundays and the 1st–10th of each month when authorized source fetching is enabled |
+| `data/shareholders/investor-types/<CODE>.csv` | Monthly KSEI scripless share counts by local and foreign investor type; these are aggregate categories, not named holders | Sundays and the 1st–10th of each month when authorized source fetching is enabled |
 
 ## API Reference
 
-All endpoints live under `https://saham.risanb.com`:
+The site source defines these routes for a deployment at `saham.risanb.com`:
 
 | Endpoint | Description |
 |---|---|
-| `GET /api/stocks.json` | Summary list of all stocks with latest close, adjusted close, 1-year return, market value, and valuation ratios (P/E, P/B, ROE, EPS TTM) |
-| `GET /api/stocks/<CODE>.json` | Full record for one stock: merged Yahoo+IDX history with split- and dividend-adjusted closes, dividends, splits, financial reports, ratios, shareholders, and KSEI investor types |
-| `GET /api/indices.json` | Metadata, date range, latest level, and 1-year return for all IDX market indices |
-| `GET /api/indices/<id>.json` | Full daily series (`{ date, value }`, oldest first) for one index such as `ihsg`, `lq45`, or `idx30` |
-| `GET /csv/stocks.csv` | Summary table of all stocks as CSV |
-| `GET /csv/prices/<CODE>.csv` | Merged daily price history CSV for one stock (served dynamically by the Worker from the stock JSON) |
-| `GET /download/<archive>.zip` | Compressed ZIP archives of raw data folders (`idx`, `idx-prices-N`, `yahoo-prices-N`, `corporate-actions`, `indices`, `financials`, `shareholders`) |
-| `GET /stock-codes.json` | Map of old stock codes to their current code (used for `301` redirects) |
+| `GET /api/stocks.json` | Summary list of stocks with latest close, adjusted close, 1-year return, market value, and valuation ratios (P/E, P/B, ROE, EPS TTM) |
+| `GET /api/stocks/<CODE>.json` | Full stock record: merged price history, dividends, splits, financial reports, ratios, IDX public-float rows, and KSEI investor-type history |
+| `GET /api/indices.json` | Metadata, date range, latest level, and 1-year return for IDX indices |
+| `GET /api/indices/<id>.json` | Full daily series (`{ date, value }`, oldest first) for an index such as `ihsg`, `lq45`, or `idx30` |
+| `GET /csv/stocks.csv` | Stock summary table as CSV |
+| `GET /csv/prices/<CODE>.csv` | Merged daily price history for one stock |
+| `GET /csv/dividends/<CODE>.csv` | Cash-dividend rows for one stock |
+| `GET /csv/splits/<CODE>.csv` | Stock-split rows for one stock |
+| `GET /csv/financials/<CODE>.csv` | Financial-report rows for one stock |
+| `GET /csv/shareholders/<CODE>.csv` | IDX company-profile ownership rows for one stock |
+| `GET /csv/investor-types/<CODE>.csv` | KSEI investor-type history for one stock |
+| `GET /download/<archive>.zip` | ZIP archive of a data folder or split archive |
+| `GET /stock-codes.json` | Map of old stock codes to current codes for `301` redirects |
 
-**Conventions:** returns and ratios are decimals (`0.05` = 5%), dates are ISO `YYYY-MM-DD`, missing values are `null` or `[]`, keys use `snake_case`, and old stock codes redirect (`301`) to the live code.
+**Conventions:** returns and ratios are decimals (`0.05` = 5%), dates are ISO `YYYY-MM-DD`, missing values are `null` or `[]`, and keys use `snake_case`.
 
 ## Run Locally
 
-Requires **Node.js 22+** (`.node-version` pins Node 24 for CI and deployment). Scrapers have **zero npm dependencies** (`fetch`, `node:fs`, `node:path`, `node:zlib`).
+Requires **Node.js 22+** (`.node-version` pins Node 24 for CI and deployment). Scrapers use Node's built-in `fetch` and file APIs without extra scraper dependencies.
 
 ```bash
 npm ci
 npm run dev      # Local dev server at http://localhost:4321
-npm run build    # Build static site to dist/ and run Cloudflare limit checks
+npm run build    # Build the static site and run Cloudflare limit checks
 npm run preview  # Preview dist/ locally with Cloudflare Wrangler
 npm test         # Compile i18n messages and run all unit tests
 ```
 
 ## Updating the Data
 
-GitHub Actions ([`.github/workflows/scrape.yml`](.github/workflows/scrape.yml)) runs automatically every day at **22:17 UTC (05:17 WIB)**. `scripts/decide-sources.sh` picks which scrapers run on a given day and commits any changes to `data/`.
+GitHub Actions ([`.github/workflows/scrape.yml`](.github/workflows/scrape.yml)) is scheduled daily at **22:17 UTC (05:17 WIB)**. The scrape job stays skipped unless the repository variable `DATA_FETCH_ENABLED` is exactly `true`. To enable it for authorized runs, add the variable under **GitHub repository Settings → Secrets and variables → Actions → Variables**. This single flag enables the scheduled source set, so leave it unset unless access and publication rights are confirmed for every source it can run. The flag itself grants no permission.
 
-You can also run any scraper locally:
+When the gate is enabled, `scripts/decide-sources.sh` selects sources by schedule: IDX prices, indices, and Yahoo history daily; financial reports on Saturdays; and shareholder/KSEI sources on Sundays and from the 1st through the 10th of each month. Successful data changes are committed by the workflow.
+
+If the `idx-runner-connectivity` check shows that GitHub's runner cannot reach IDX, schedule `scripts/home-fetch.sh` on the authorized home box with `DATA_FETCH_ENABLED=true`. It fetches IDX prices and indices, saves pending catch-up state until each chunk is written, and stages only IDX data and that state. The script exits if unrelated changes are already staged or its data paths are dirty.
+
+The `npm run scrape:*` commands below make provider requests directly. The GitHub Actions variable does not gate local commands; use them only where the source permits the access method and the intended data use.
 
 ```bash
 npm run scrape:idx           # IDX master list and recent daily prices
 npm run scrape:indices       # IDX market index levels
 npm run scrape:yahoo         # Yahoo Finance older history, dividends, and splits
 npm run scrape:financials    # IDX inline XBRL financial reports
-npm run scrape:shareholders  # IDX company profile float and cash dividends
+npm run scrape:shareholders  # IDX company-profile ownership rows and cash dividends
 npm run scrape:ksei          # KSEI monthly ownership by investor type
 ```
 
-**Fallback for blocked runners:** if `www.idx.id` refuses GitHub Actions runners, run [`scripts/home-fetch.sh`](scripts/home-fetch.sh) from a home connection to pull, fetch IDX prices and indices, commit, and push.
-
 ## Deployment
 
-The site deploys automatically on **Cloudflare Workers Builds** from `main`:
+Cloudflare account setup is required before the target domain or routes are available. In the Cloudflare dashboard:
 
-- **Build command:** `npm run build`
-- **Deploy command:** `npx wrangler deploy`
-- **Config:** [`wrangler.toml`](wrangler.toml) (serves static assets from `dist/`, with a small Worker in `src/worker.js` for locale routing, old-code `301` redirects, and on-demand per-stock price CSVs)
+1. Create a Worker named `saham-id`, matching [`wrangler.toml`](wrangler.toml).
+2. Configure Workers Builds to connect the repository, deploy the `main` branch, run `npm run build`, and deploy with `npx wrangler deploy`.
+3. Add `saham.risanb.com` as the Worker custom domain and complete the DNS setup in Cloudflare.
 
-`scripts/check-dist.js` fails the build before deploy if `dist/` exceeds Cloudflare's free-plan limits (19,000 files, 24 MiB per file, 2,000 `_redirects` lines, or missing `404.html` / `en/404.html`).
+After setup, pushes to `main` can trigger a Workers Builds deployment. The data-fetch workflow is separate and only runs when `DATA_FETCH_ENABLED=true`.
+
+`scripts/check-dist.js` fails a build when `dist/` crosses its configured limits: more than 19,000 files, a file larger than 24 MiB, more than 2,000 `_redirects` lines, or missing `404.html` / `en/404.html`.
 
 ## Sources & Credits
 
-This project is independent, not affiliated with IDX or any data provider, and **not financial advice**. Always verify figures against official exchange filings before investing.
+This project is independent, not affiliated with IDX or any data provider, and **not financial advice**. Verify figures against official filings before making financial decisions.
 
 | Source | Data |
 |---|---|
-| [Indonesia Stock Exchange (`www.idx.id`)](https://www.idx.id/) | Master list, daily trading summaries, market indices, inline XBRL financial reports, company profile float & cash dividends |
-| [Yahoo Finance](https://finance.yahoo.com/) | Historical daily prices prior to 2020-01-02, stock splits, and historical cash dividends |
-| [KSEI](https://www.ksei.co.id/) | Monthly scripless equity ownership balance position by local and foreign investor type (`BalanceposEfek`) |
+| [Indonesia Stock Exchange (`www.idx.id`)](https://www.idx.id/) | Share registry, daily trading summaries, indices, financial filings, company-profile ownership rows, and dividends |
+| [Yahoo Finance](https://finance.yahoo.com/) | Historical daily prices before IDX history starts, stock splits, and historical dividends |
+| [KSEI](https://www.ksei.co.id/) | Monthly scripless equity ownership totals by local and foreign investor type (`BalanceposEfek`) |
+
+### Provider terms and coverage
+
+- [IDX terms of use](https://www.idx.id/id/syarat-penggunaan) prohibit web scraping/crawling and require prior written permission for commercial redistribution. Saham ID has separate project-specific permission for its IDX data use; this permission applies to this project only.
+- [Yahoo Finance data guidance](https://help.yahoo.com/kb/account/SLN2310.html) says not to redistribute information provided by Yahoo Finance. Saham ID has separate project-specific permission for its Yahoo data use; this permission does not grant redistribution rights to downstream users.
+- KSEI files here contain aggregate investor-type counts, not investor identities. Saham ID has separate project-specific permission for its KSEI data use. Downstream users must confirm their own rights before reusing or redistributing provider data.
+- The current IDX profile response provides public-float information for the sampled large-cap shares, not their named major holders. The announcements feed has >1% bulletin records; the latest matching record found was published 2026-06-02, and its PDF was unavailable through `www.idx.id` (503). Current shareholder CSVs therefore do not contain complete major-shareholder disclosure.
 
 Built with [Astro](https://astro.build/), [Paraglide JS](https://inlang.com/m/gerre34r/library-inlang-paraglideJs), [uPlot](https://github.com/leeoniya/uPlot), [fflate](https://github.com/101arrowz/fflate), [Lucide](https://lucide.dev/), and [Fontsource](https://fontsource.org/) (Schibsted Grotesk & Fragment Mono).

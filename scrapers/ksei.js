@@ -12,7 +12,7 @@ import {
 } from './lib.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PAGE_URL = 'https://www.ksei.co.id/id/publikasi/data-dan-statistik/kepemilikan-efek';
+const PAGE_URL = 'https://web.ksei.co.id/archive_download/holding_composition';
 const OUT_DIR = path.join(ROOT, 'data', 'shareholders', 'investor-types');
 const USER_AGENT = 'Mozilla/5.0 (X11; Linux x86_64) saham-id-scraper';
 const SOURCE = 'KSEI';
@@ -41,13 +41,29 @@ const toIsoDate = (raw) => {
 };
 
 export const parseZipLinks = (html) => {
-  const urls = new Set();
+  const urlsByDate = new Map();
 
-  for (const match of html.matchAll(/https:\/\/www\.ksei\.co\.id\/storage\/Download\/BalanceposEfek(\d{8})\.zip/g)) {
-    urls.add(match[0]);
+  for (const match of html.matchAll(/href\s*=\s*["']([^"']+)["']/gi)) {
+    let url;
+
+    try {
+      url = new URL(match[1].replaceAll('&amp;', '&'), PAGE_URL);
+    } catch {
+      continue;
+    }
+
+    if (!['web.ksei.co.id', 'www.ksei.co.id'].includes(url.hostname)) {
+      continue;
+    }
+
+    const dateMatch = /\/(?:storage\/)?Download\/BalanceposEfek(\d{8})\.zip$/i.exec(url.pathname);
+
+    if (dateMatch && !urlsByDate.has(dateMatch[1])) {
+      urlsByDate.set(dateMatch[1], url.href);
+    }
   }
 
-  return [...urls].sort();
+  return [...urlsByDate.values()].sort();
 };
 
 const urlDate = (url) => {
@@ -88,6 +104,10 @@ export const parseBalanceposText = (text) => {
     }
 
     rowsByCode.get(code).push([date, ...local, ...foreign, SOURCE]);
+  }
+
+  if (rowsByCode.size === 0) {
+    throw new Error('response has no equity rows');
   }
 
   return rowsByCode;

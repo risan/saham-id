@@ -31,9 +31,15 @@ export const parseHolders = (text, date) => {
     throw new Error('response has no PemegangSaham list');
   }
 
-  return profile.PemegangSaham
+  const rows = profile.PemegangSaham
     .filter((holder) => holder.Nama && Number.isFinite(holder.Jumlah))
     .map((holder) => [date, holder.Nama.trim(), String(holder.Jumlah), String(holder.Persentase ?? ''), SOURCE]);
+
+  if (rows.length === 0) {
+    throw new Error('response has no valid shareholder rows');
+  }
+
+  return rows;
 };
 
 export const parseDividends = (text) => {
