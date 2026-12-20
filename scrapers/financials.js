@@ -43,31 +43,36 @@ const encodePath = (filePath) => HOST + filePath.split('/').map(encodeURICompone
 
 // Find the first non-nil fact for a concept and context prefix.
 const findFactMatch = (html, concept, contextPrefix) => {
-  const pattern = new RegExp(`<ix:nonFraction([^>]*name="idx-cor:${concept}"[^>]*contextRef="${contextPrefix}[A-Za-z]*"[^>]*)>([^<]*)`, 'g');
+  const patterns = [
+    new RegExp(`<ix:nonFraction([^>]*name="idx-cor(?:-[^:"]+)?:${concept}"[^>]*contextRef="${contextPrefix}[A-Za-z]*"[^>]*)>([^<]*)`, 'g'),
+    new RegExp(`<idx-cor(?:-[^:>]+)?:${concept}\\b([^>]*\\bcontextRef="${contextPrefix}[A-Za-z]*"[^>]*)>([^<]*)`, 'g'),
+  ];
 
-  for (const match of html.matchAll(pattern)) {
-    if (/xsi:nil="true"/.test(match[1])) {
-      continue;
+  for (const pattern of patterns) {
+    for (const match of html.matchAll(pattern)) {
+      if (/xsi:nil="true"/.test(match[1])) {
+        continue;
+      }
+
+      const raw = match[2].replaceAll(',', '').trim();
+
+      if (raw === '' || raw === '-') {
+        continue;
+      }
+
+      const value = Number(raw);
+
+      if (Number.isNaN(value)) {
+        continue;
+      }
+
+      return {
+        attrs: match[1],
+        scale: Number(match[1].match(/scale="(-?\d+)"/)?.[1] ?? 0),
+        sign: /sign="-"/.test(match[1]) ? -1 : 1,
+        value,
+      };
     }
-
-    const raw = match[2].replaceAll(',', '').trim();
-
-    if (raw === '' || raw === '-') {
-      continue;
-    }
-
-    const value = Number(raw);
-
-    if (Number.isNaN(value)) {
-      continue;
-    }
-
-    return {
-      attrs: match[1],
-      scale: Number(match[1].match(/scale="(-?\d+)"/)?.[1] ?? 0),
-      sign: /sign="-"/.test(match[1]) ? -1 : 1,
-      value,
-    };
   }
 
   return null;
@@ -93,7 +98,8 @@ const readFact = (html, concept, contextPrefix, statementScale = 0) => {
 };
 
 const readDate = (html, concept) => {
-  const text = html.match(new RegExp(`name="idx-dei:${concept}"[^>]*>([^<]*)`))?.[1];
+  const text = html.match(new RegExp(`name="idx-dei(?:-[^:"]+)?:${concept}"[^>]*>([^<]*)`))?.[1]
+    ?? html.match(new RegExp(`<idx-dei(?:-[^:>]+)?:${concept}\\b[^>]*>([^<]*)`))?.[1];
   const match = text?.match(/([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})/);
 
   if (!match) {
@@ -112,7 +118,9 @@ export const parseReport = (files) => {
     ?? findFactMatch(html, 'InterestIncome', 'CurrentYearDuration');
   const statementScale = statementFact?.scale ?? 0;
   const firstOf = (concepts, contextPrefix) => concepts.map((concept) => readFact(html, concept, contextPrefix, statementScale)).find((value) => value !== '') ?? '';
-  const currency = html.match(/name="idx-dei:DescriptionOfPresentationCurrency"[^>]*>[^<]*?\/\s*([A-Z]{3})/)?.[1] ?? 'IDR';
+  const currencyText = html.match(/name="idx-dei(?:-[^:"]+)?:DescriptionOfPresentationCurrency"[^>]*>([^<]*)/)?.[1]
+    ?? html.match(/<idx-dei(?:-[^:>]+)?:DescriptionOfPresentationCurrency\b[^>]*>([^<]*)/)?.[1];
+  const currency = currencyText?.match(/\/\s*([A-Z]{3})/)?.[1] ?? 'IDR';
 
   return {
     periodEnd: readDate(html, 'CurrentPeriodEndDate'),
@@ -126,11 +134,42 @@ export const parseReport = (files) => {
   };
 };
 
-// The inline XBRL zip holds the figures; the PDF is the fallback link when there is no zip.
-export const pickAttachments = (entry) => ({
-  zip: entry.Attachments?.find((attachment) => /inlineXBRL\.zip$/i.test(attachment.File_Name)),
-  document: entry.Attachments?.find((attachment) => attachment.File_Type === '.pdf') ?? entry.Attachments?.[0],
-});
+const documentPriority = (attachment) => {
+  const name = String(attachment.File_Name ?? '').toLowerCase();
+
+  if (/cover|checklist|surat|director statement|^esg/i.test(name)) {
+    return -1;
+  }
+
+  if (/\.xlsx$/i.test(name) && /financialstatement|financial statement|financial report|laporan keuangan|lapkeu|^fs[\s_-]/i.test(name)) {
+    return 4;
+  }
+
+  if (/financialstatement|financial statement|financial report|laporan keuangan|lapkeu|^fs[\s_-]/i.test(name)) {
+    return 3;
+  }
+
+  if (/\.xlsx$/i.test(name)) {
+    return 2;
+  }
+
+  return 0;
+};
+
+// IDX listings may provide the inline report, its XBRL instance, or only a document.
+export const pickAttachments = (entry) => {
+  const attachments = entry.Attachments ?? [];
+  const document = [...attachments]
+    .sort((left, right) => documentPriority(right) - documentPriority(left))
+    .find((attachment) => String(attachment.File_Type ?? '').toLowerCase() === '.pdf' || /\.xlsx$/i.test(attachment.File_Name))
+    ?? attachments[0];
+
+  return {
+    zip: attachments.find((attachment) => /inlineXBRL\.zip$/i.test(attachment.File_Name)),
+    instance: attachments.find((attachment) => /^instance\.zip$/i.test(attachment.File_Name)),
+    document,
+  };
+};
 
 const fetchZip = (url) => withRetries(async () => {
   try {
@@ -164,9 +203,8 @@ export const rowsFromList = async (list, year, period, loadZip, { storedByCode =
 
   for (const entry of list.Results ?? []) {
     const code = String(entry.KodeEmiten ?? '').trim().toUpperCase();
-    const { zip, document } = pickAttachments(entry);
+    const { zip, instance, document } = pickAttachments(entry);
     const published = (entry.File_Modified ?? '').slice(0, 10);
-    const sourceFile = zip ?? document;
     const stored = storedByCode.get(code) ?? [];
 
     if (!force && shouldSkipZip(stored, year, period, published)) {
@@ -178,25 +216,37 @@ export const rowsFromList = async (list, year, period, loadZip, { storedByCode =
       && row[1] === period
       && row[5] !== ''
     ));
-    let figures = {};
+    let figures = { totalAssets: '' };
+    let sourceFile = document;
+    const xbrlFiles = [zip, instance].filter((attachment, index, attachments) => (
+      attachment && attachments.findIndex((candidate) => candidate?.File_Path === attachment.File_Path) === index
+    ));
+    const parseErrors = [];
 
-    if (zip) {
+    for (const attachment of xbrlFiles) {
       try {
-        figures = parseReport(unzipText(await loadZip(encodePath(zip.File_Path))));
+        const parsed = parseReport(unzipText(await loadZip(encodePath(attachment.File_Path))));
+
+        if (parsed.totalAssets !== '') {
+          figures = parsed;
+          sourceFile = attachment;
+          break;
+        }
+
+        parseErrors.push(`${attachment.File_Name}: no parseable assets`);
       } catch (error) {
-        const retained = hasStoredFigures ? '; prior stored figures retained' : '';
-
-        console.warn(`${code} ${year} ${period}: figures skipped (${error.message})${retained}`);
-        continue;
+        parseErrors.push(`${attachment.File_Name}: ${error.message}`);
       }
+    }
 
-      if (figures.totalAssets === '') {
-        const retained = hasStoredFigures ? '; prior stored figures retained' : '';
+    if (xbrlFiles.length > 0 && figures.totalAssets === '') {
+      const retained = hasStoredFigures ? '; prior stored figures retained' : '';
 
-        console.warn(`${code} ${year} ${period}: report has no parseable assets${retained}`);
-        continue;
-      }
-    } else if (hasStoredFigures) {
+      console.warn(`${code} ${year} ${period}: figures skipped (${parseErrors.join('; ')})${retained}`);
+      continue;
+    }
+
+    if (xbrlFiles.length === 0 && hasStoredFigures) {
       console.warn(`${code} ${year} ${period}: no XBRL ZIP; prior stored figures retained`);
       continue;
     }
