@@ -1,4 +1,6 @@
 import fs from 'node:fs/promises';
+import path from 'node:path';
+import zlib from 'node:zlib';
 
 const MAX_ATTEMPTS = 5;
 
@@ -56,8 +58,39 @@ export const createTextFetcher = ({ headers, timeoutMs, delayMs }) => {
 export const writeFileAtomic = async (file, text) => {
   const temporaryFile = `${file}.tmp`;
 
+  await fs.mkdir(path.dirname(file), { recursive: true });
   await fs.writeFile(temporaryFile, text);
   await fs.rename(temporaryFile, file);
+};
+
+// Reads the files of a zip with node:zlib; handles stored and deflate entries.
+export const unzipText = (buffer) => {
+  const endOffset = buffer.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+
+  if (endOffset === -1) {
+    throw new Error('Not a valid zip archive');
+  }
+
+  const entryCount = buffer.readUInt16LE(endOffset + 10);
+  let offset = buffer.readUInt32LE(endOffset + 16);
+  const files = [];
+
+  for (let entry = 0; entry < entryCount; entry++) {
+    const method = buffer.readUInt16LE(offset + 10);
+    const compressedSize = buffer.readUInt32LE(offset + 20);
+    const nameLength = buffer.readUInt16LE(offset + 28);
+    const extraLength = buffer.readUInt16LE(offset + 30);
+    const commentLength = buffer.readUInt16LE(offset + 32);
+    const localOffset = buffer.readUInt32LE(offset + 42);
+    const name = buffer.toString('utf8', offset + 46, offset + 46 + nameLength);
+    const dataStart = localOffset + 30 + buffer.readUInt16LE(localOffset + 26) + buffer.readUInt16LE(localOffset + 28);
+    const data = buffer.subarray(dataStart, dataStart + compressedSize);
+
+    files.push({ name, text: (method === 0 ? data : zlib.inflateRawSync(data)).toString('utf8') });
+    offset += 46 + nameLength + extraLength + commentLength;
+  }
+
+  return files;
 };
 
 const toCsvCell = (value) => {
@@ -212,13 +245,13 @@ export const stopAfterForbidden = (worker, limit) => {
 const FAILURE_TOLERANCE = 0.05;
 
 // A few transient failures are retried by the next run, so they only warn. The run fails
-// when more than 5% of the attempted funds failed, which means something real is wrong.
+// when more than 5% of the attempted items failed, which means something real is wrong.
 export const reportFailures = (failures, attemptedCount) => {
   if (failures.length === 0) {
     return;
   }
 
-  const summary = `${failures.length} of ${attemptedCount} funds failed`;
+  const summary = `${failures.length} of ${attemptedCount} items failed`;
 
   if (failures.length > attemptedCount * FAILURE_TOLERANCE) {
     console.error(`${summary}:\n${failures.join('\n')}`);

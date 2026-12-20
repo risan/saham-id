@@ -47,9 +47,9 @@ export const listDates = (from, to) => {
   return dates;
 };
 
-export const chooseRange = ({ backfillFrom, newestStored, today }) => {
+export const chooseRange = ({ backfillFrom, backfillTo, newestStored, today }) => {
   if (backfillFrom) {
-    return { from: backfillFrom, to: today };
+    return { from: backfillFrom, to: backfillTo && backfillTo < today ? backfillTo : today };
   }
 
   const earliest = isoDate(toTime(today) - (MAX_DAYS - 1) * DAY_MS);
@@ -92,15 +92,22 @@ const readMetadata = async (file) => {
 const main = async () => {
   const argv = process.argv.slice(2);
   const backfill = argv.includes('--backfill');
-  const from = argv[argv.indexOf('--from') + 1];
+  const fromFlag = argv.indexOf('--from');
+  const toFlag = argv.indexOf('--to');
+  const from = fromFlag === -1 ? undefined : argv[fromFlag + 1];
+  const to = toFlag === -1 ? undefined : argv[toFlag + 1];
 
   if (backfill && !/^\d{4}-\d{2}-\d{2}$/.test(from ?? '')) {
     throw new Error('--backfill needs --from YYYY-MM-DD');
   }
 
+  if (to && !/^\d{4}-\d{2}-\d{2}$/.test(to)) {
+    throw new Error('--to needs YYYY-MM-DD');
+  }
+
   const today = isoDate(Date.now() + JAKARTA_OFFSET_MS);
   const newestStored = (await readCsvRows(path.join(DATA_DIR, 'ihsg.csv'))).at(-1)?.[0];
-  const range = chooseRange({ backfillFrom: backfill ? from : undefined, newestStored, today });
+  const range = chooseRange({ backfillFrom: backfill ? from : undefined, backfillTo: backfill ? to : undefined, newestStored, today });
   const rowsById = new Map();
   const codesById = new Map();
   let requestCount = 0;

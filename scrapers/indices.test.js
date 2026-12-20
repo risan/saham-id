@@ -38,4 +38,6 @@ test('chooseRange starts the day after the newest stored date and caps at 15 day
   assert.equal(chooseRange({ newestStored: '2026-01-01', today: '2026-12-20' }).from, '2026-12-06');
   assert.equal(chooseRange({ today: '2026-12-20' }).from, '2026-12-14');
   assert.equal(chooseRange({ backfillFrom: '2026-11-01', today: '2026-12-20' }).from, '2026-11-01');
+  assert.deepEqual(chooseRange({ backfillFrom: '2020-01-02', backfillTo: '2020-12-31', today: '2026-12-20' }), { from: '2020-01-02', to: '2020-12-31' });
+  assert.deepEqual(chooseRange({ backfillFrom: '2026-01-01', backfillTo: '2027-01-01', today: '2026-12-20' }), { from: '2026-01-01', to: '2026-12-20' });
 });

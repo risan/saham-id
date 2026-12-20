@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { mergeSnapshots, parseHolders, scrapeCode } from './shareholders.js';
+import { mergeSnapshots, parseDividends, parseHolders, scrapeCode } from './shareholders.js';
 
 const fixture = await fs.readFile(new URL('./fixtures/shareholders-bbca.json', import.meta.url), 'utf8');
 
@@ -15,6 +15,26 @@ test('parseHolders maps IDX holders to contract rows', () => {
 
 test('parseHolders rejects a response without a holder list', () => {
   assert.throws(() => parseHolders('{"Profiles":[]}', '2026-12-20'));
+});
+
+test('parseDividends extracts official IDX cash dividends', () => {
+  const payload = JSON.stringify({
+    PemegangSaham: [],
+    Dividen: [
+      {
+        CashDividenPerSahamMU: 'IDR',
+        CashDividenPerSaham: 35,
+        TanggalExRegulerDanNegosiasi: '2026-11-30T00:00:00',
+      },
+      {
+        CashDividenPerSahamMU: 'IDR',
+        CashDividenPerSaham: 0,
+        TanggalExRegulerDanNegosiasi: '2026-11-01T00:00:00',
+      },
+    ],
+  });
+
+  assert.deepEqual(parseDividends(payload), [['2026-11-30', '35', 'IDR', 'idx']]);
 });
 
 test('mergeSnapshots replaces the same date and adds a new date', () => {

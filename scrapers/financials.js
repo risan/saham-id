@@ -1,12 +1,29 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { HttpError, createTextFetcher, mergeRowsByDate, readCsvRecords, readCsvRows, sleep, toCsv, writeFileAtomic } from './lib.js';
+import {
+  HttpError,
+  createTextFetcher,
+  mergeRowsByDate,
+  readCsvRows,
+  reportFailures,
+  runPool,
+  sleep,
+  stopAfterForbidden,
+  toCsv,
+  unzipText,
+  withRetries,
+  writeFileAtomic,
+} from './lib.js';
+
+export { unzipText };
 
 const HOST = 'https://www.idx.id';
 const USER_AGENT = 'Mozilla/5.0 (X11; Linux x86_64) saham-id-scraper';
-const DELAY_MS = 1000;
+const DELAY_MS = 500;
+const BULK_PAGE_SIZE = 100;
+const CONCURRENCY = 2;
+const MAX_FORBIDDEN_IN_A_ROW = 25;
 const HEADER = ['period_end', 'period', 'currency', 'revenue', 'net_profit', 'total_assets', 'total_liabilities', 'total_equity', 'eps', 'published', 'source_url'];
 const PERIODS = [
   { periode: 'tw1', period: 'Q1' },
@@ -20,58 +37,59 @@ const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 
 
 const fetcher = createTextFetcher({ headers: { 'User-Agent': USER_AGENT }, timeoutMs: 30000, delayMs: DELAY_MS });
 
-export const reportListUrl = (code, year, periode) => `${HOST}/primary/ListedCompany/GetFinancialReport?indexFrom=0&pageSize=12&year=${year}&reportType=rdf&EmitenType=s&periode=${periode}&kodeEmiten=${code}&SortColumn=KodeEmiten&SortOrder=asc`;
+export const reportListUrl = (code, year, periode, indexFrom = 0, pageSize = 12) => `${HOST}/primary/ListedCompany/GetFinancialReport?indexFrom=${indexFrom}&pageSize=${pageSize}&year=${year}&reportType=rdf&EmitenType=s&periode=${periode}&kodeEmiten=${encodeURIComponent(code)}&SortColumn=KodeEmiten&SortOrder=asc`;
 
 const encodePath = (filePath) => HOST + filePath.split('/').map(encodeURIComponent).join('/');
 
-// Reads the files of a zip with node:zlib; the report zips use stored or deflate entries.
-export const unzipText = (buffer) => {
-  const endOffset = buffer.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
-  const entryCount = buffer.readUInt16LE(endOffset + 10);
-  let offset = buffer.readUInt32LE(endOffset + 16);
-  const files = [];
+// Find the first non-nil fact for a concept and context prefix.
+const findFactMatch = (html, concept, contextPrefix) => {
+  const pattern = new RegExp(`<ix:nonFraction([^>]*name="idx-cor:${concept}"[^>]*contextRef="${contextPrefix}[A-Za-z]*"[^>]*)>([^<]*)`, 'g');
 
-  for (let entry = 0; entry < entryCount; entry++) {
-    const method = buffer.readUInt16LE(offset + 10);
-    const compressedSize = buffer.readUInt32LE(offset + 20);
-    const nameLength = buffer.readUInt16LE(offset + 28);
-    const extraLength = buffer.readUInt16LE(offset + 30);
-    const commentLength = buffer.readUInt16LE(offset + 32);
-    const localOffset = buffer.readUInt32LE(offset + 42);
-    const name = buffer.toString('utf8', offset + 46, offset + 46 + nameLength);
-    const dataStart = localOffset + 30 + buffer.readUInt16LE(localOffset + 26) + buffer.readUInt16LE(localOffset + 28);
-    const data = buffer.subarray(dataStart, dataStart + compressedSize);
+  for (const match of html.matchAll(pattern)) {
+    if (/xsi:nil="true"/.test(match[1])) {
+      continue;
+    }
 
-    files.push({ name, text: (method === 0 ? data : zlib.inflateRawSync(data)).toString('utf8') });
-    offset += 46 + nameLength + extraLength + commentLength;
+    const raw = match[2].replaceAll(',', '').trim();
+
+    if (raw === '' || raw === '-') {
+      continue;
+    }
+
+    const value = Number(raw);
+
+    if (Number.isNaN(value)) {
+      continue;
+    }
+
+    return {
+      attrs: match[1],
+      scale: Number(match[1].match(/scale="(-?\d+)"/)?.[1] ?? 0),
+      sign: /sign="-"/.test(match[1]) ? -1 : 1,
+      value,
+    };
   }
 
-  return files;
+  return null;
 };
 
 // Values are printed scaled (scale="6" means millions), so they are multiplied back to full units.
-const readFact = (html, concept, contextPrefix) => {
-  const pattern = new RegExp(`<ix:nonFraction[^>]*name="idx-cor:${concept}"[^>]*contextRef="${contextPrefix}[A-Za-z]*"[^>]*>([^<]*)`);
-  const match = html.match(pattern);
+// Some issuers emit EPS with scale="0" while dividing it by the statement's unit scale (e.g. 0.000271 in
+// millions = 271, or 0.00000017983 in billions = 179.83); rescale when statementScale >= 6.
+const readFact = (html, concept, contextPrefix, statementScale = 0) => {
+  const fact = findFactMatch(html, concept, contextPrefix);
 
-  if (!match) {
+  if (!fact) {
     return '';
   }
 
-  const scale = Number(match[0].match(/scale="(-?\d+)"/)?.[1] ?? 0);
-  const sign = /sign="-"/.test(match[0]) ? -1 : 1;
-  const value = Number(match[1].replaceAll(',', '').trim());
+  let effectiveScale = fact.scale;
 
-  // A per-share figure printed in a scaled unit loses its digits, so it is left empty.
-  if (/PerShare/.test(concept) && scale !== 0) {
-    return '';
+  if (/PerShare/.test(concept) && fact.scale === 0 && statementScale >= 6 && Math.abs(fact.value) > 0 && Math.abs(fact.value) < 0.01) {
+    effectiveScale = statementScale;
   }
 
-  if (Number.isNaN(value)) {
-    return '';
-  }
-
-  return String(Number((sign * value * 10 ** scale).toFixed(4)));
+  return String(Number((fact.sign * fact.value * 10 ** effectiveScale).toFixed(4)));
 };
 
 const readDate = (html, concept) => {
@@ -89,7 +107,11 @@ const readDate = (html, concept) => {
 
 export const parseReport = (files) => {
   const html = files.map((file) => file.text).join('\n');
-  const firstOf = (concepts, contextPrefix) => concepts.map((concept) => readFact(html, concept, contextPrefix)).find((value) => value !== '') ?? '';
+  const statementFact = findFactMatch(html, 'Assets', 'CurrentYearInstant')
+    ?? findFactMatch(html, 'SalesAndRevenue', 'CurrentYearDuration')
+    ?? findFactMatch(html, 'InterestIncome', 'CurrentYearDuration');
+  const statementScale = statementFact?.scale ?? 0;
+  const firstOf = (concepts, contextPrefix) => concepts.map((concept) => readFact(html, concept, contextPrefix, statementScale)).find((value) => value !== '') ?? '';
   const currency = html.match(/name="idx-dei:DescriptionOfPresentationCurrency"[^>]*>[^<]*?\/\s*([A-Z]{3})/)?.[1] ?? 'IDR';
 
   return {
@@ -110,34 +132,54 @@ export const pickAttachments = (entry) => ({
   document: entry.Attachments?.find((attachment) => attachment.File_Type === '.pdf') ?? entry.Attachments?.[0],
 });
 
-const fetchZip = async (url) => {
-  const response = await fetch(url, { headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(60000) });
+const fetchZip = (url) => withRetries(async () => {
+  try {
+    const response = await fetch(url, { headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(60000) });
 
-  await sleep(DELAY_MS);
+    if (!response.ok) {
+      throw new HttpError(url, response.status, response.statusText);
+    }
 
-  if (!response.ok) {
-    throw new HttpError(url, response.status, response.statusText);
+    return Buffer.from(await response.arrayBuffer());
+  } finally {
+    await sleep(DELAY_MS);
   }
-
-  return Buffer.from(await response.arrayBuffer());
-};
+});
 
 const periodEndFallback = (year, period) => ({ Q1: `${year}-03-31`, Q2: `${year}-06-30`, Q3: `${year}-09-30`, FY: `${year}-12-31` })[period];
 
-export const rowsFromList = async (list, year, period, loadZip) => {
+export const shouldSkipZip = (storedRows, year, period, published) => {
+  const periodEndPrefix = `${year}-`;
+
+  return storedRows.some((row) => (
+    row[0]?.startsWith(periodEndPrefix)
+    && row[1] === period
+    && row[9] === published
+    && row[5] !== ''
+  ));
+};
+
+export const rowsFromList = async (list, year, period, loadZip, { storedByCode = new Map(), force = false } = {}) => {
   const rows = [];
 
   for (const entry of list.Results ?? []) {
+    const code = String(entry.KodeEmiten ?? '').trim().toUpperCase();
     const { zip, document } = pickAttachments(entry);
     const published = (entry.File_Modified ?? '').slice(0, 10);
     const sourceFile = zip ?? document;
+    const stored = storedByCode.get(code) ?? [];
+
+    if (!force && shouldSkipZip(stored, year, period, published)) {
+      continue;
+    }
+
     let figures = {};
 
     if (zip) {
       try {
         figures = parseReport(unzipText(await loadZip(encodePath(zip.File_Path))));
       } catch (error) {
-        console.warn(`${entry.KodeEmiten} ${year} ${period}: figures skipped (${error.message})`);
+        console.warn(`${code} ${year} ${period}: figures skipped (${error.message})`);
       }
     }
 
@@ -159,17 +201,43 @@ export const rowsFromList = async (list, year, period, loadZip) => {
   return rows;
 };
 
-const scrapeCode = async (code, years, outDir) => {
+const fetchBulkList = async (year, periode) => {
+  const results = [];
+  let indexFrom = 0;
+
+  while (true) {
+    const page = JSON.parse(await fetcher.fetchText(reportListUrl('', year, periode, indexFrom, BULK_PAGE_SIZE)));
+    const batch = page.Results ?? [];
+
+    results.push(...batch);
+    indexFrom += batch.length;
+
+    if (batch.length === 0 || indexFrom >= (page.ResultCount ?? 0)) {
+      break;
+    }
+  }
+
+  return results;
+};
+
+const scrapeCodeGroup = async ({ code, items, outDir, force }) => {
   const file = path.join(outDir, `${code}.csv`);
   const stored = await readCsvRows(file);
   const fresh = [];
 
-  for (const year of years) {
-    for (const { periode, period } of PERIODS) {
-      const list = JSON.parse(await fetcher.fetchText(reportListUrl(code, year, periode)));
+  for (const { entry, year, period } of items) {
+    const published = (entry.File_Modified ?? '').slice(0, 10);
 
-      fresh.push(...await rowsFromList(list, year, period, fetchZip));
+    if (!force && shouldSkipZip(stored, year, period, published)) {
+      continue;
     }
+
+    const rows = await rowsFromList({ Results: [entry] }, year, period, fetchZip, {
+      storedByCode: new Map([[code, stored]]),
+      force,
+    });
+
+    fresh.push(...rows);
   }
 
   if (fresh.length === 0) {
@@ -181,43 +249,136 @@ const scrapeCode = async (code, years, outDir) => {
   return fresh.length;
 };
 
-const readCodes = async (root, argv) => {
-  const flag = argv.indexOf('--codes');
+const scrapeCodesExplicit = async (codes, years, outDir, force) => {
+  let saved = 0;
+  const { worker, hasStopped } = stopAfterForbidden(async (code) => {
+    const items = [];
 
-  if (flag !== -1) {
-    return argv[flag + 1].split(',').map((code) => code.trim().toUpperCase()).filter(Boolean);
+    for (const year of years) {
+      for (const { periode, period } of PERIODS) {
+        const list = JSON.parse(await fetcher.fetchText(reportListUrl(code, year, periode)));
+
+        for (const entry of list.Results ?? []) {
+          items.push({ entry, year, period });
+        }
+      }
+    }
+
+    saved += await scrapeCodeGroup({ code, items, outDir, force });
+  }, MAX_FORBIDDEN_IN_A_ROW);
+
+  const failures = await runPool({
+    items: codes,
+    worker,
+    concurrency: CONCURRENCY,
+    label: 'financials',
+    describeItem: (code) => code,
+  });
+
+  if (hasStopped()) {
+    console.log('::warning::IDX financial reports stopped after repeated 403 responses');
   }
 
-  const stocks = await readCsvRecords(path.join(root, 'data/idx/stocks.csv'));
+  console.log(`financials: ${saved} reports updated`);
+  reportFailures(failures, codes.length);
+};
 
-  return stocks.filter((stock) => stock.status !== 'delisted').map((stock) => stock.code);
+const scrapeBulk = async (years, outDir, force) => {
+  const entries = [];
+
+  for (const year of years) {
+    for (const { periode, period } of PERIODS) {
+      const list = await fetchBulkList(year, periode);
+
+      console.log(`financials list ${year} ${period}: ${list.length} filings`);
+
+      for (const entry of list) {
+        const code = String(entry.KodeEmiten ?? '').trim().toUpperCase();
+
+        if (code) {
+          entries.push({ entry, code, year, period });
+        }
+      }
+    }
+  }
+
+  // Filter out filings already stored and group by code so two workers never write the same CSV at once.
+  const pendingByCode = new Map();
+  const storedCache = new Map();
+  let pendingCount = 0;
+
+  for (const item of entries) {
+    if (!force) {
+      if (!storedCache.has(item.code)) {
+        storedCache.set(item.code, await readCsvRows(path.join(outDir, `${item.code}.csv`)));
+      }
+
+      const published = (item.entry.File_Modified ?? '').slice(0, 10);
+
+      if (shouldSkipZip(storedCache.get(item.code), item.year, item.period, published)) {
+        continue;
+      }
+    }
+
+    if (!pendingByCode.has(item.code)) {
+      pendingByCode.set(item.code, []);
+    }
+
+    pendingByCode.get(item.code).push(item);
+    pendingCount++;
+  }
+
+  const groups = [...pendingByCode.entries()].map(([code, items]) => ({ code, items }));
+
+  console.log(`financials: ${pendingCount} new/changed filings across ${groups.length} companies (${entries.length - pendingCount} already stored)`);
+
+  if (groups.length === 0) {
+    return;
+  }
+
+  let saved = 0;
+  const { worker, hasStopped } = stopAfterForbidden(async (group) => {
+    saved += await scrapeCodeGroup({ ...group, outDir, force });
+  }, MAX_FORBIDDEN_IN_A_ROW);
+
+  const failures = await runPool({
+    items: groups,
+    worker,
+    concurrency: CONCURRENCY,
+    label: 'financials',
+    describeItem: (group) => group.code,
+  });
+
+  if (hasStopped()) {
+    console.log('::warning::IDX financial reports stopped after repeated 403 responses');
+  }
+
+  console.log(`financials: ${saved} reports updated`);
+  reportFailures(failures, groups.length);
 };
 
 const main = async () => {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   const argv = process.argv.slice(2);
   const fromFlag = argv.indexOf('--from');
+  const codesFlag = argv.indexOf('--codes');
+  const force = argv.includes('--force');
   const thisYear = new Date().getFullYear();
-  const firstYear = fromFlag === -1 ? thisYear - 2 : Number(argv[fromFlag + 1]);
+  const firstYear = fromFlag === -1 ? thisYear - 1 : Number(argv[fromFlag + 1]);
   const years = Array.from({ length: thisYear - firstYear + 1 }, (_, index) => firstYear + index);
   const outDir = path.join(root, 'data/financials');
-  const codes = await readCodes(root, argv);
-  const failures = [];
 
   await fs.mkdir(outDir, { recursive: true });
 
-  for (const code of codes) {
-    try {
-      console.log(`${code}: ${await scrapeCode(code, years, outDir)} reports`);
-    } catch (error) {
-      failures.push(code);
-      console.warn(`${code}: skipped, stored file unchanged (${error.message})`);
-    }
+  if (codesFlag !== -1) {
+    const codes = argv[codesFlag + 1].split(',').map((code) => code.trim().toUpperCase()).filter(Boolean);
+
+    await scrapeCodesExplicit(codes, years, outDir, force);
+
+    return;
   }
 
-  if (failures.length === codes.length && codes.length > 0) {
-    process.exitCode = 1;
-  }
+  await scrapeBulk(years, outDir, force);
 };
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

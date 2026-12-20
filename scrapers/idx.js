@@ -21,7 +21,11 @@ const DAY_IN_MS = 24 * 60 * 60 * 1000;
 
 const text = (value) => String(value ?? '').trim();
 const number = (value) => (value === null || value === undefined || value === '' ? '' : String(value));
-const day = (value) => text(value).slice(0, 10);
+const day = (value) => {
+  const date = text(value).slice(0, 10);
+
+  return date === '0001-01-01' ? '' : date;
+};
 
 export class BlockedError extends Error {}
 
@@ -63,6 +67,8 @@ export const parseProfiles = (body) => parseAnswer(body).map((item) => ({
 
 export const parsePrices = (body) => parseAnswer(body).map((item) => ({
   code: text(item.StockCode).toUpperCase(),
+  name: text(item.StockName),
+  listedShares: number(item.ListedShares),
   delistingDate: day(item.DelistingDate),
   row: [
     day(item.Date),
@@ -87,28 +93,56 @@ export const parsePrices = (body) => parseAnswer(body).map((item) => ({
 }));
 
 // Both lists describe the same shares; a share missing from one still gets a row from the other.
-export const mergeMasterList = (storedRows, securities, profiles) => {
+// summaryMetaByCode covers extra share classes on the newest trading day (like GOTOM) and historical delisted codes.
+export const mergeMasterList = (storedRows, securities, profiles, summaryMetaByCode = new Map()) => {
   const profilesByCode = new Map(profiles.map((profile) => [profile.code, profile]));
   const securitiesByCode = new Map(securities.map((security) => [security.code, security]));
   const storedByCode = new Map(storedRows.map((row) => [row[0], row]));
-  const codes = new Set([...securitiesByCode.keys(), ...profilesByCode.keys()]);
+  const activeCodes = new Set([...securitiesByCode.keys(), ...profilesByCode.keys()]);
+
+  for (const [code, meta] of summaryMetaByCode) {
+    if (meta.active) {
+      activeCodes.add(code);
+    }
+  }
+
+  const allCodes = new Set([...activeCodes, ...summaryMetaByCode.keys()]);
   const rows = [];
 
-  for (const code of codes) {
+  for (const code of allCodes) {
     const security = securitiesByCode.get(code) ?? {};
     const profile = profilesByCode.get(code) ?? {};
+    const summary = summaryMetaByCode.get(code) ?? {};
     const stored = storedByCode.get(code) ?? [];
+
+    if (!activeCodes.has(code)) {
+      rows.push([
+        code,
+        stored[1] || summary.name || '',
+        stored[2] || '',
+        stored[3] || '',
+        stored[4] || '',
+        stored[5] || '',
+        stored[6] || '',
+        stored[7] || '',
+        stored[8] || summary.listedShares || '',
+        'delisted',
+        summary.delistingDate || stored[10] || '',
+        stored[11] || '',
+      ]);
+      continue;
+    }
 
     rows.push([
       code,
-      security.name || profile.name || stored[1] || '',
+      security.name || profile.name || summary.name || stored[1] || '',
       profile.sector || stored[2] || '',
       profile.subSector || stored[3] || '',
       profile.industry || stored[4] || '',
       profile.subIndustry || stored[5] || '',
       security.board || profile.board || stored[6] || '',
       security.listingDate || profile.listingDate || stored[7] || '',
-      security.listedShares || stored[8] || '',
+      security.listedShares || summary.listedShares || stored[8] || '',
       'active',
       '',
       profile.website || stored[11] || '',
@@ -116,7 +150,7 @@ export const mergeMasterList = (storedRows, securities, profiles) => {
   }
 
   for (const stored of storedRows) {
-    if (!codes.has(stored[0])) {
+    if (!allCodes.has(stored[0])) {
       rows.push([...stored.slice(0, 9), 'delisted', stored[10] ?? '', stored[11] ?? '']);
     }
   }
@@ -211,7 +245,9 @@ export const updateMasterList = async ({ fetchText, stocksFile = STOCKS_FILE }) 
 // Returns the days that IDX answered, so a failure on a later day still saves the earlier ones.
 export const fetchPrices = async ({ fetchText, dates }) => {
   const rowsByCode = new Map();
+  const metaByCode = new Map();
   const failures = [];
+  let newestAnsweredDate = null;
 
   for (const date of dates) {
     let entries;
@@ -224,16 +260,109 @@ export const fetchPrices = async ({ fetchText, dates }) => {
       break;
     }
 
-    for (const { code, row } of entries) {
+    if (entries.length > 0 && (!newestAnsweredDate || date > newestAnsweredDate)) {
+      newestAnsweredDate = date;
+    }
+
+    for (const { code, name, listedShares, delistingDate, row } of entries) {
       if (!rowsByCode.has(code)) {
         rowsByCode.set(code, []);
       }
 
       rowsByCode.get(code).push(row);
+
+      const previous = metaByCode.get(code);
+
+      if (!previous || date >= previous.lastDate) {
+        metaByCode.set(code, {
+          name: name || previous?.name || '',
+          listedShares: listedShares || previous?.listedShares || '',
+          delistingDate: delistingDate || previous?.delistingDate || '',
+          lastDate: date,
+          active: false,
+        });
+      }
     }
   }
 
-  return { rowsByCode, failures };
+  if (newestAnsweredDate) {
+    for (const meta of metaByCode.values()) {
+      meta.active = meta.lastDate === newestAnsweredDate;
+    }
+  }
+
+  return { rowsByCode, metaByCode, failures, newestAnsweredDate };
+};
+
+// Adds share classes present in GetStockSummary but missing from GetSecuritiesStock/GetCompanyProfiles
+// (such as GOTOM), and records historical delisted codes encountered during backfill.
+export const reconcileMasterListFromSummary = async ({ metaByCode, isNewestDayCurrent = true, stocksFile = STOCKS_FILE }) => {
+  if (!metaByCode || metaByCode.size === 0) {
+    return 0;
+  }
+
+  const stored = await readCsvRows(stocksFile);
+  const byCode = new Map(stored.map((row) => [row[0], row]));
+  let changed = 0;
+
+  for (const [code, meta] of metaByCode) {
+    const existing = byCode.get(code);
+
+    if (existing) {
+      let updated = false;
+      const next = [...existing];
+
+      if (!next[1] && meta.name) {
+        next[1] = meta.name;
+        updated = true;
+      }
+
+      if (!next[8] && meta.listedShares) {
+        next[8] = meta.listedShares;
+        updated = true;
+      }
+
+      if (next[9] === 'delisted' && !next[10] && meta.delistingDate) {
+        next[10] = meta.delistingDate;
+        updated = true;
+      }
+
+      if (updated) {
+        byCode.set(code, next);
+        changed++;
+      }
+
+      continue;
+    }
+
+    const status = isNewestDayCurrent && meta.active ? 'active' : 'delisted';
+
+    byCode.set(code, [
+      code,
+      meta.name || '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      meta.listedShares || '',
+      status,
+      status === 'delisted' ? (meta.delistingDate || '') : '',
+      '',
+    ]);
+    changed++;
+  }
+
+  if (changed === 0) {
+    return 0;
+  }
+
+  const rows = [...byCode.values()].sort((a, b) => a[0].localeCompare(b[0]));
+
+  await writeFileAtomic(stocksFile, toCsv(STOCKS_HEADER.split(','), rows));
+
+  return changed;
 };
 
 export const storePrices = async (rowsByCode, pricesDir = PRICES_DIR) => {
@@ -283,13 +412,18 @@ const main = async () => {
   }
 
   const from = backfill ? readOption('--from') : undefined;
-  const newestStored = backfill ? null : await readNewestStoredDate(PRICES_DIR);
-  const dates = datesToFetch({ newestStored, today, from, to: backfill ? readOption('--to') : undefined });
-  const { rowsByCode, failures } = await fetchPrices({ fetchText, dates });
+  const to = backfill ? readOption('--to') : undefined;
+  const newestStored = await readNewestStoredDate(PRICES_DIR);
+  const dates = datesToFetch({ newestStored: backfill ? null : newestStored, today, from, to });
+  const { rowsByCode, metaByCode, failures, newestAnsweredDate } = await fetchPrices({ fetchText, dates });
 
   await storePrices(rowsByCode);
   await updateCodes(rowsByCode.keys(), today);
-  console.log(`Prices: ${dates.length} days asked, ${rowsByCode.size} shares updated`);
+
+  const isNewestDayCurrent = Boolean(newestAnsweredDate && (!newestStored || newestAnsweredDate >= newestStored));
+  const reconciled = await reconcileMasterListFromSummary({ metaByCode, isNewestDayCurrent });
+
+  console.log(`Prices: ${dates.length} days asked, ${rowsByCode.size} shares updated, ${reconciled} master rows reconciled`);
 
   for (const failure of failures) {
     console.log(`::warning::IDX prices not updated, ${failure}`);

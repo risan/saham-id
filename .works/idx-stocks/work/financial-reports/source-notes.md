@@ -11,8 +11,10 @@
   (contextRef `CurrentYearDuration`). Numbers are printed scaled (`scale="6"` = millions); the scraper multiplies back.
   Period end and currency come from `idx-dei:CurrentPeriodEndDate`, `idx-dei:DescriptionOfPresentationCurrency` (file 1000000.html).
 - Limits and gaps:
-  - EPS printed in a scaled unit (BBRI, TLKM) loses its digits (0.0001): the scraper stores EPS only when scale is 0 (BBCA works).
-  - Revenue for non-banks: `SalesAndRevenue` guessed; TLKM Q3 2026 gave a value, not checked against the report.
+  - EPS printed with `scale="0"` while divided by the statement's unit scale (e.g. BBRI Q3 2025 prints `0.000271` in a `scale="6"` millions report = `271`; TLKM FY 2025 prints `0.00000017983` in a `scale="9"` billions report = `179.83`). The scraper rescales when `scale === 0`, `statementScale >= 6`, and `0 < |value| < 0.01`.
+  - `xsi:nil="true"` facts are skipped so empty nil tags do not shadow real values.
+  - Non-bank revenue uses `SalesAndRevenue` (verified in TLKM 2025 FY inline XBRL: `146,742` billions).
+  - Bulk pagination works: calling `GetFinancialReport` with `kodeEmiten=&pageSize=100&indexFrom=N` lists all filings (~891 for 2025 audit) in ~9 calls instead of ~950.
   - Some reports have no zip or a different file layout (TLKM Q1/Q2 2026): row kept with empty figures, PDF link in `source_url`.
-  - Net profit is the parent-entity share. 1 s delay per request; 4 list calls + up to 4 zips per code per year.
+  - Net profit is the parent-entity share. 0.5 s delay per request; concurrency 2 for zip downloads.
 - Not probed: GetTradingInfoSS.

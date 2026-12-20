@@ -12,6 +12,7 @@ import {
   parsePrices,
   parseProfiles,
   parseSecurities,
+  reconcileMasterListFromSummary,
   storePrices,
   updateCodes,
   updateMasterList,
@@ -149,4 +150,74 @@ test('the default run starts after the newest stored day, capped at 15 days, and
   assert.equal(datesToFetch({ newestStored: '2026-01-01', today: '2026-12-21' }).length, 11);
   assert.equal(datesToFetch({ newestStored: null, today: '2026-12-21' }).length, 5);
   assert.deepEqual(datesToFetch({ from: '2026-12-17', to: '2026-12-18', today: '2026-12-21' }), ['2026-12-17', '2026-12-18']);
+});
+
+test('a share class missing from securities/profiles is added as active, and historical delisted shares stay delisted', async () => {
+  const dir = await makeDir();
+  const stocksFile = path.join(dir, 'stocks.csv');
+  const securities = parseSecurities(await fixture('idx-securities.json'));
+  const profiles = parseProfiles(await fixture('idx-profiles.json'));
+
+  const metaByCode = new Map([
+    ['GOTOM', { name: 'MVS GoTo Gojek Tokopedia Tbk.', listedShares: '50571730000', delistingDate: '', active: true }],
+    ['OLDX', { name: 'Old Delisted Tbk.', listedShares: '1000000', delistingDate: '2023-05-10', active: false }],
+  ]);
+
+  const merged = mergeMasterList([], securities, profiles, metaByCode);
+  const gotom = merged.find((row) => row[0] === 'GOTOM');
+  const oldx = merged.find((row) => row[0] === 'OLDX');
+
+  assert.equal(gotom[1], 'MVS GoTo Gojek Tokopedia Tbk.');
+  assert.equal(gotom[8], '50571730000');
+  assert.equal(gotom[9], 'active');
+  assert.equal(oldx[9], 'delisted');
+  assert.equal(oldx[10], '2023-05-10');
+
+  await updateMasterList({
+    fetchText: async (url) => (url.includes('Securities') ? fixture('idx-securities.json') : fixture('idx-profiles.json')),
+    stocksFile,
+  });
+
+  const changed = await reconcileMasterListFromSummary({ metaByCode, isNewestDayCurrent: true, stocksFile });
+
+  assert.equal(changed, 2);
+
+  const saved = await fs.readFile(stocksFile, 'utf8');
+
+  assert.match(saved, /GOTOM,MVS GoTo Gojek Tokopedia Tbk\.,,,,,,.*,50571730000,active,,/);
+  assert.match(saved, /OLDX,Old Delisted Tbk\.,,,,,,,1000000,delisted,2023-05-10,/);
+});
+
+test('parsePrices ignores placeholder 0001-01-01 delisting date', () => {
+  const payload = JSON.stringify({
+    data: [{
+      Date: '2026-12-18T00:00:00',
+      StockCode: 'GOTOM',
+      StockName: 'MVS GoTo Gojek Tokopedia Tbk.',
+      DelistingDate: '0001-01-01T00:00:00',
+      OpenPrice: 0,
+      High: 0,
+      Low: 0,
+      Close: 68,
+      Previous: 68,
+      Change: 0,
+      Volume: 0,
+      Value: 0,
+      Frequency: 0,
+      ForeignBuy: 0,
+      ForeignSell: 0,
+      ListedShares: 50571730000,
+      TradebleShares: 50571730000,
+      Bid: 0,
+      Offer: 0,
+      NonRegularVolume: 0,
+      NonRegularValue: 0,
+    }],
+  });
+
+  const [entry] = parsePrices(payload);
+
+  assert.equal(entry.delistingDate, '');
+  assert.equal(entry.name, 'MVS GoTo Gojek Tokopedia Tbk.');
+  assert.equal(entry.listedShares, '50571730000');
 });

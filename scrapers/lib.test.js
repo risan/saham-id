@@ -64,7 +64,7 @@ test('a few failures only warn, and the run stays green', (t) => {
   reportFailures(['Fund 1: boom', 'Fund 2: boom'], 100);
 
   assert.equal(process.exitCode, undefined);
-  assert.match(logged.log[0], /^::warning::2 of 100 funds failed/);
+  assert.match(logged.log[0], /^::warning::2 of 100 items failed/);
   assert.match(logged.log[1], /Fund 1: boom\nFund 2: boom/);
   assert.deepEqual(logged.error, []);
 });
@@ -75,7 +75,7 @@ test('more than 5% failures fail the run', (t) => {
   reportFailures(Array.from({ length: 6 }, (_, index) => `Fund ${index}: boom`), 100);
 
   assert.equal(process.exitCode, 1);
-  assert.match(logged.error[0], /^6 of 100 funds failed:/);
+  assert.match(logged.error[0], /^6 of 100 items failed:/);
 });
 
 test('exactly 5% failures still only warn, and no failures print nothing', (t) => {
