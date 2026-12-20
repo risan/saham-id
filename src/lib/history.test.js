@@ -16,7 +16,7 @@ function parseCsvRows(file) {
 
 const toNum = (value) => (value === '' || value === undefined ? null : Number(value));
 
-test('mergeAndAdjustHistory joins Yahoo and IDX on the same split basis without a cliff', () => {
+test('mergeAndAdjustHistory joins real Yahoo and IDX BBCA histories on the same split basis without a cliff', () => {
   const yahooRows = parseCsvRows('data/yahoo/prices/BBCA.csv').map((row) => ({
     date: row.date,
     open: toNum(row.open),
@@ -26,18 +26,19 @@ test('mergeAndAdjustHistory joins Yahoo and IDX on the same split basis without 
     adj_close: toNum(row.adj_close),
     volume: toNum(row.volume),
   }));
+  const idxRows = parseCsvRows('data/idx/prices/BBCA.csv').map((row) => ({
+    date: row.date,
+    open: toNum(row.open),
+    high: toNum(row.high),
+    low: toNum(row.low),
+    close: toNum(row.close),
+    change: toNum(row.change),
+    volume: toNum(row.volume),
+    value: toNum(row.value),
+    listed_shares: toNum(row.listed_shares),
+  }));
   const splits = parseCsvRows('data/corporate-actions/splits/BBCA.csv');
   const dividends = parseCsvRows('data/corporate-actions/dividends/BBCA.csv');
-
-  // Synthetic IDX rows matching the verified IDX values around the 2020-01-02 join and 2021-10-13 5:1 split.
-  const idxRows = [
-    { date: '2020-01-02', open: 33475, high: 33900, low: 33400, close: 33450, volume: 9889000, value: 0, listed_shares: 24408459900 },
-    { date: '2020-01-03', open: 33750, high: 34000, low: 33625, close: 34000, volume: 9551100, value: 0, listed_shares: 24408459900 },
-    { date: '2021-10-12', open: 36275, high: 36600, low: 36225, close: 36600, volume: 18213400, value: 0, listed_shares: 24408459900 },
-    { date: '2021-10-13', open: 7400, high: 8250, low: 7400, close: 7525, volume: 210893300, value: 0, listed_shares: 122042299500 },
-    { date: '2025-12-18', open: 6000, high: 6050, low: 5950, close: 6000, volume: 100000000, value: 0, listed_shares: 123275050000 },
-    { date: '2026-12-18', open: 5950, high: 6000, low: 5900, close: 5975, volume: 187284500, value: 0, listed_shares: 123275050000 },
-  ];
 
   const merged = mergeAndAdjustHistory({ idxRows, yahooRows, splits, dividends });
   const first = merged[0];
@@ -52,6 +53,8 @@ test('mergeAndAdjustHistory joins Yahoo and IDX on the same split basis without 
   assert.equal(preJoin.source, 'yahoo');
   // Pre-join Yahoo close (6685) scaled by 5:1 post-join split equals 33425 (IDX Previous on 2020-01-02).
   assert.equal(preJoin.close, 33425);
+  assert.equal(atJoin.close, 33450);
+  assert.ok(atJoin.close >= atJoin.low && atJoin.close <= atJoin.high);
   assert.ok(Math.abs(atJoin.close - preJoin.close) / preJoin.close < 0.01);
 
   // Raw close across the 2021-10-13 5:1 split stays as IDX published it.
@@ -64,7 +67,11 @@ test('mergeAndAdjustHistory joins Yahoo and IDX on the same split basis without 
 
   const ret1y = oneYearReturn(merged);
   const last = merged.at(-1);
-  const yearAgo = merged.find((row) => row.date === '2025-12-18');
+  const target = new Date(`${last.date}T00:00:00Z`);
+
+  target.setUTCFullYear(target.getUTCFullYear() - 1);
+
+  const yearAgo = [...merged].reverse().find((row) => row.date <= target.toISOString().slice(0, 10) && row.adj_close > 0);
 
   assert.equal(ret1y, last.adj_close / yearAgo.adj_close - 1);
 });

@@ -1,0 +1,16 @@
+ex_date,amount,currency,source
+2006-07-18,1.25,IDR,yahoo
+2009-07-22,1.25,IDR,yahoo
+2012-07-20,2.5,IDR,yahoo
+2014-07-21,3,IDR,yahoo
+2017-07-10,6.5,IDR,yahoo
+2018-07-09,10,IDR,yahoo
+2019-07-08,12,IDR,yahoo
+2020-09-03,12,IDR,yahoo
+2021-09-01,85,IDR,yahoo
+2022-08-04,25,IDR,yahoo
+2023-07-03,30,IDR,yahoo
+2024-06-28,40,IDR,yahoo
+2025-05-15,45,IDR,yahoo
+2026-05-04,130,IDR,yahoo
+2026-11-17,100,IDR,idx

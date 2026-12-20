@@ -27,4 +27,5 @@ ex_date,amount,currency,source
 2025-04-14,466.18436,IDR,yahoo
 2026-01-06,100,IDR,yahoo
 2026-05-11,376.95694,IDR,yahoo
-2026-09-16,66,IDR,yahoo
+2026-09-16,66,IDR,idx
+2027-01-04,129,IDR,idx

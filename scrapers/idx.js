@@ -322,6 +322,12 @@ export const reconcileMasterListFromSummary = async ({ metaByCode, isNewestDayCu
         updated = true;
       }
 
+      if (isNewestDayCurrent && meta.active && next[9] !== 'active') {
+        next[9] = 'active';
+        next[10] = '';
+        updated = true;
+      }
+
       if (next[9] === 'delisted' && !next[10] && meta.delistingDate) {
         next[10] = meta.delistingDate;
         updated = true;
