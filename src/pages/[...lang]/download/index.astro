@@ -1,0 +1,69 @@
+---
+import Base from '../../../layouts/Base.astro';
+import { listArchives } from '../../../lib/archives.js';
+import { formatNumber } from '../../../lib/format.js';
+import { localePaths } from '../../../lib/i18n.js';
+import * as m from '../../../paraglide/messages.js';
+
+export const getStaticPaths = () => localePaths();
+
+const locale = Astro.currentLocale ?? 'id';
+const archives = listArchives();
+const formatSize = (bytes) => {
+  if (bytes >= 1024 * 1024) {
+    return `${formatNumber(bytes / (1024 * 1024), locale, 2)} MiB`;
+  }
+
+  return `${formatNumber(bytes / 1024, locale, 1)} KiB`;
+};
+---
+
+<Base title={m.download_title()} section="download">
+  <h1 class="page-title">{m.download_title()}</h1>
+  <p class="lede">{m.download_lede()}</p>
+
+  <h2>{m.download_archives_title()}</h2>
+  <div class="table-scroll">
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th>{m.download_col_file()}</th>
+          <th>{m.download_col_contents()}</th>
+          <th class="num">{m.download_col_files()}</th>
+          <th class="num">{m.download_col_size()}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {archives.map((archive) => (
+          <tr>
+            <td class="mono nowrap"><a href={`/download/${archive.name}.zip`}>{archive.name}.zip</a></td>
+            <td>{archive.description}</td>
+            <td class="num mono">{formatNumber(archive.files.length, locale, 0)}</td>
+            <td class="num mono nowrap">{formatSize(archive.bytes)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+
+  <h2>{m.download_direct_title()}</h2>
+  <ul>
+    <li><a href="/csv/stocks.csv">{m.download_stocks()}</a></li>
+    <li><a href="/api/stocks.json">{m.download_json()}</a></li>
+    <li><a href="/api/indices.json">{m.download_indices_json()}</a></li>
+  </ul>
+</Base>
+
+<style>
+  .table-scroll {
+    overflow-x: auto;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-1);
+    background: var(--surface);
+    margin: var(--s-4) 0 var(--s-6);
+  }
+
+  .nowrap {
+    white-space: nowrap;
+  }
+</style>

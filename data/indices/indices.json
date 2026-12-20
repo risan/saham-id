@@ -1,0 +1,401 @@
+[
+  {
+    "id": "abx",
+    "code": "ABX",
+    "name": "ABX",
+    "source": "IDX",
+    "start_date": "2023-05-31"
+  },
+  {
+    "id": "agri",
+    "code": "AGRI",
+    "name": "AGRI",
+    "source": "IDX",
+    "start_date": "2020-01-02"
+  },
+  {
+    "id": "basic-ind",
+    "code": "BASIC-IND",
+    "name": "BASIC-IND",
+    "source": "IDX",
+    "start_date": "2020-01-02"
+  },
+  {
+    "id": "bisnis-27",
+    "code": "BISNIS-27",
+    "name": "BISNIS-27",
+    "source": "IDX",
+    "start_date": "2020-01-02"
+  },
+  {
+    "id": "consumer",
+    "code": "CONSUMER",
+    "name": "CONSUMER",
+    "source": "IDX",
+    "start_date": "2020-01-02"
+  },
+  {
+    "id": "dbx",
+    "code": "DBX",
+    "name": "DBX",
+    "source": "IDX",
+    "start_date": "2020-01-02"
+  },
+  {
+    "id": "economic30",
+    "code": "ECONOMIC30",
+    "name": "ECONOMIC30",
+    "source": "IDX",
+    "start_date": "2024-07-15"
+  },
+  {
+    "id": "esgqkehati",
+    "code": "ESGQKEHATI",
+    "name": "ESGQKEHATI",
+    "source": "IDX",
+    "start_date": "2021-12-20"
+  },
+  {
+    "id": "esgskehati",
+    "code": "ESGSKEHATI",
+    "name": "ESGSKEHATI",
+    "source": "IDX",
+    "start_date": "2021-12-20"
+  },
+  {
+    "id": "finance",
+    "code": "FINANCE",
+    "name": "FINANCE",
+    "source": "IDX",
+    "start_date": "2020-01-02"
+  },
+  {
+    "id": "i-grade",
+    "code": "I-GRADE",
+    "name": "I-GRADE",
+    "source": "IDX",
+    "start_date": "2020-01-02"
+  },
+  {
+    "id": "idx30",
+    "code": "IDX30",
+    "name": "IDX30",
+    "source": "IDX",
+    "start_date": "2020-01-02"
+  },
+  {
+    "id": "idx80",
+    "code": "IDX80",
+    "name": "IDX80",
+    "source": "IDX",
+    "start_date": "2020-01-02"
+  },
+  {
+    "id": "idxbasic",
+    "code": "IDXBASIC",
+    "name": "IDXBASIC",
+    "source": "IDX",
+    "start_date": "2021-01-25"
+  },
+  {
+    "id": "idxbumn20",
+    "code": "IDXBUMN20",
+    "name": "IDXBUMN20",
+    "source": "IDX",
+    "start_date": "2020-01-02"
+  },
+  {
+    "id": "idxcmdty20",
+    "code": "IDXCMDTY20",
+    "name": "IDXCMDTY20",
+    "source": "IDX",
+    "start_date": "2026-10-30"
+  },
+  {
+    "id": "idxcyclic",
+    "code": "IDXCYCLIC",
+    "name": "IDXCYCLIC",
+    "source": "IDX",
+    "start_date": "2021-01-25"
+  },
+  {
+    "id": "idxenergy",
+    "code": "IDXENERGY",
+    "name": "IDXENERGY",
+    "source": "IDX",
+    "start_date": "2021-01-25"
+  },
+  {
+    "id": "idxesgl",
+    "code": "IDXESGL",
+    "name": "IDXESGL",
+    "source": "IDX",
+    "start_date": "2020-12-14"
+  },
+  {
+    "id": "idxfinance",
+    "code": "IDXFINANCE",
+    "name": "IDXFINANCE",
+    "source": "IDX",
+    "start_date": "2021-01-25"
+  },
+  {
+    "id": "idxg30",
+    "code": "IDXG30",
+    "name": "IDXG30",
+    "source": "IDX",
+    "start_date": "2020-01-02"
+  },
+  {
+    "id": "idxhealth",
+    "code": "IDXHEALTH",
+    "name": "IDXHEALTH",
+    "source": "IDX",
+    "start_date": "2021-01-25"
+  },
+  {
+    "id": "idxhidiv20",
+    "code": "IDXHIDIV20",
+    "name": "IDXHIDIV20",
+    "source": "IDX",
+    "start_date": "2020-01-02"
+  },
+  {
+    "id": "idxindust",
+    "code": "IDXINDUST",
+    "name": "IDXINDUST",
+    "source": "IDX",
+    "start_date": "2021-01-25"
+  },
+  {
+    "id": "idxinfra",
+    "code": "IDXINFRA",
+    "name": "IDXINFRA",
+    "source": "IDX",
+    "start_date": "2021-01-25"
+  },
+  {
+    "id": "idxlq45lcl",
+    "code": "IDXLQ45LCL",
+    "name": "IDXLQ45LCL",
+    "source": "IDX",
+    "start_date": "2022-11-11"
+  },
+  {
+    "id": "idxmesbumn",
+    "code": "IDXMESBUMN",
+    "name": "IDXMESBUMN",
+    "source": "IDX",
+    "start_date": "2021-04-29"
+  },
+  {
+    "id": "idxnoncyc",
+    "code": "IDXNONCYC",
+    "name": "IDXNONCYC",
+    "source": "IDX",
+    "start_date": "2021-01-25"
+  },
+  {
+    "id": "idxpropert",
+    "code": "IDXPROPERT",
+    "name": "IDXPROPERT",
+    "source": "IDX",
+    "start_date": "2021-01-25"
+  },
+  {
+    "id": "idxq30",
+    "code": "IDXQ30",
+    "name": "IDXQ30",
+    "source": "IDX",
+    "start_date": "2020-08-10"
+  },
+  {
+    "id": "idxshagrow",
+    "code": "IDXSHAGROW",
+    "name": "IDXSHAGROW",
+    "source": "IDX",
+    "start_date": "2022-10-31"
+  },
+  {
+    "id": "idxsmc-com",
+    "code": "IDXSMC-COM",
+    "name": "IDXSMC-COM",
+    "source": "IDX",
+    "start_date": "2020-01-02"
+  },
+  {
+    "id": "idxsmc-liq",
+    "code": "IDXSMC-LIQ",
+    "name": "IDXSMC-LIQ",
+    "source": "IDX",
+    "start_date": "2020-01-02"
+  },
+  {
+    "id": "idxtechno",
+    "code": "IDXTECHNO",
+    "name": "IDXTECHNO",
+    "source": "IDX",
+    "start_date": "2021-01-25"
+  },
+  {
+    "id": "idxtrans",
+    "code": "IDXTRANS",
+    "name": "IDXTRANS",
+    "source": "IDX",
+    "start_date": "2021-01-25"
+  },
+  {
+    "id": "idxv30",
+    "code": "IDXV30",
+    "name": "IDXV30",
+    "source": "IDX",
+    "start_date": "2020-01-02"
+  },
+  {
+    "id": "idxvesta28",
+    "code": "IDXVESTA28",
+    "name": "IDXVESTA28",
+    "source": "IDX",
+    "start_date": "2024-09-02"
+  },
+  {
+    "id": "ihsg",
+    "code": "COMPOSITE",
+    "name": "IHSG (Composite Index)",
+    "source": "IDX",
+    "start_date": "2020-01-02"
+  },
+  {
+    "id": "infobank15",
+    "code": "INFOBANK15",
+    "name": "INFOBANK15",
+    "source": "IDX",
+    "start_date": "2020-01-02"
+  },
+  {
+    "id": "infrastruc",
+    "code": "INFRASTRUC",
+    "name": "INFRASTRUC",
+    "source": "IDX",
+    "start_date": "2020-01-02"
+  },
+  {
+    "id": "investor33",
+    "code": "Investor33",
+    "name": "Investor33",
+    "source": "IDX",
+    "start_date": "2020-01-02"
+  },
+  {
+    "id": "issi",
+    "code": "ISSI",
+    "name": "ISSI",
+    "source": "IDX",
+    "start_date": "2020-01-02"
+  },
+  {
+    "id": "jii",
+    "code": "JII",
+    "name": "JII",
+    "source": "IDX",
+    "start_date": "2020-01-02"
+  },
+  {
+    "id": "jii70",
+    "code": "JII70",
+    "name": "JII70",
+    "source": "IDX",
+    "start_date": "2020-01-02"
+  },
+  {
+    "id": "kompas100",
+    "code": "KOMPAS100",
+    "name": "KOMPAS100",
+    "source": "IDX",
+    "start_date": "2020-01-02"
+  },
+  {
+    "id": "lq45",
+    "code": "LQ45",
+    "name": "LQ45",
+    "source": "IDX",
+    "start_date": "2020-01-02"
+  },
+  {
+    "id": "manufactur",
+    "code": "MANUFACTUR",
+    "name": "MANUFACTUR",
+    "source": "IDX",
+    "start_date": "2020-01-02"
+  },
+  {
+    "id": "mbx",
+    "code": "MBX",
+    "name": "MBX",
+    "source": "IDX",
+    "start_date": "2020-01-02"
+  },
+  {
+    "id": "mining",
+    "code": "MINING",
+    "name": "MINING",
+    "source": "IDX",
+    "start_date": "2020-01-02"
+  },
+  {
+    "id": "misc-ind",
+    "code": "MISC-IND",
+    "name": "MISC-IND",
+    "source": "IDX",
+    "start_date": "2020-01-02"
+  },
+  {
+    "id": "mnc36",
+    "code": "MNC36",
+    "name": "MNC36",
+    "source": "IDX",
+    "start_date": "2020-01-02"
+  },
+  {
+    "id": "pefindo25",
+    "code": "PEFINDO25",
+    "name": "PEFINDO25",
+    "source": "IDX",
+    "start_date": "2020-01-02"
+  },
+  {
+    "id": "primbank10",
+    "code": "PRIMBANK10",
+    "name": "PRIMBANK10",
+    "source": "IDX",
+    "start_date": "2023-10-04"
+  },
+  {
+    "id": "property",
+    "code": "PROPERTY",
+    "name": "PROPERTY",
+    "source": "IDX",
+    "start_date": "2020-01-02"
+  },
+  {
+    "id": "sminfra18",
+    "code": "SMinfra18",
+    "name": "SMinfra18",
+    "source": "IDX",
+    "start_date": "2020-01-02"
+  },
+  {
+    "id": "sri-kehati",
+    "code": "SRI-KEHATI",
+    "name": "SRI-KEHATI",
+    "source": "IDX",
+    "start_date": "2020-01-02"
+  },
+  {
+    "id": "trade",
+    "code": "TRADE",
+    "name": "TRADE",
+    "source": "IDX",
+    "start_date": "2020-01-02"
+  }
+]

@@ -1,0 +1,532 @@
+---
+import Base from '../../../layouts/Base.astro';
+import { CHART_RANGES, MAX_COMPARE_ITEMS } from '../../../lib/compare.js';
+import { localePaths } from '../../../lib/i18n.js';
+import { icon } from '../../../lib/icons.js';
+import * as m from '../../../paraglide/messages.js';
+
+export const getStaticPaths = () => localePaths();
+
+const locale = Astro.currentLocale ?? 'id';
+const RANGE_LABELS = {
+  '1m': m.period_1m(),
+  '6m': m.period_6m(),
+  ytd: m.period_ytd(),
+  '1y': m.period_1y(),
+  '3y': m.period_3y(),
+  '5y': m.period_5y(),
+  all: m.period_all(),
+};
+
+const pageData = {
+  locale,
+  maxItems: MAX_COMPARE_ITEMS,
+  labels: {
+    indicesGroup: m.compare_indices_group(),
+    stocksGroup: m.compare_stocks_group(),
+    maxNotice: m.compare_max_notice({ max: MAX_COMPARE_ITEMS }),
+    empty: m.compare_empty(),
+    loading: m.compare_loading(),
+    stockKind: m.compare_kind_stock(),
+    indexKind: m.compare_kind_index(),
+  },
+};
+---
+
+<Base title={m.compare_title()} description={m.compare_description()} section="compare">
+  <div class="intro">
+    <h1 class="page-title">{m.compare_title()}</h1>
+    <p class="lede">{m.compare_lede()}</p>
+  </div>
+
+  <section class="picker">
+    <div class="picker-bar">
+      <div class="picker-field">
+        <label class="search">
+          <span class="visually-hidden">{m.compare_picker_label()}</span>
+          <Fragment set:html={icon('search', { size: 15 })} />
+          <input id="picker-input" type="search" placeholder={m.compare_picker_placeholder()} autocomplete="off" spellcheck="false" />
+        </label>
+        <ul class="picker-results" id="picker-results" hidden></ul>
+      </div>
+      <div class="quick-picks">
+        <span class="muted small">{m.compare_quick_picks()}</span>
+        <button class="btn" type="button" data-preset="BBCA,ihsg">BBCA vs IHSG</button>
+        <button class="btn" type="button" data-preset="BBCA,BBRI,BMRI,ihsg">Big Banks vs IHSG</button>
+        <button class="btn" type="button" data-preset="ihsg,lq45,idx30">IHSG · LQ45 · IDX30</button>
+      </div>
+    </div>
+    <ul class="selected-chips" id="selected-chips"></ul>
+    <p class="muted small" id="picker-note" aria-live="polite"></p>
+  </section>
+
+  <div class="empty-state" id="compare-empty">{m.compare_empty()}</div>
+
+  <section id="compare-chart-section" hidden>
+    <h2>{m.compare_chart_title()}</h2>
+    <div class="chart-card">
+      <div class="seg" role="group" aria-label={m.chart_range_label()} id="compare-range">
+        {CHART_RANGES.map((range) => (
+          <button type="button" data-range={range} aria-pressed={range === '1y' ? 'true' : 'false'}>{RANGE_LABELS[range]}</button>
+        ))}
+      </div>
+      <div class="chart" id="compare-chart"></div>
+      <p class="muted small">{m.compare_chart_caption()}</p>
+    </div>
+  </section>
+
+  <section id="compare-table-section" hidden>
+    <h2>{m.compare_table_title()}</h2>
+    <div class="table-scroll">
+      <table class="tbl">
+        <thead>
+          <tr>
+            <th>{m.compare_col_item()}</th>
+            <th>{m.compare_col_kind()}</th>
+            <th class="num">{m.compare_col_return()}</th>
+            <th class="num">{m.compare_col_start()}</th>
+            <th class="num">{m.compare_col_end()}</th>
+            <th class="num">{m.compare_col_latest()}</th>
+          </tr>
+        </thead>
+        <tbody id="compare-tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <script id="compare-data" type="application/json" set:html={JSON.stringify(pageData)} />
+  <script>
+    import uPlot from 'uplot';
+    import 'uplot/dist/uPlot.min.css';
+    import { CHART_RANGES, rebaseSeries } from '../../../lib/compare.js';
+    import { formatDate, formatNumber, formatPercent } from '../../../lib/format.js';
+
+    const config = JSON.parse(document.getElementById('compare-data').textContent);
+    const input = document.getElementById('picker-input');
+    const resultsEl = document.getElementById('picker-results');
+    const chipsEl = document.getElementById('selected-chips');
+    const noteEl = document.getElementById('picker-note');
+    const emptyEl = document.getElementById('compare-empty');
+    const chartSection = document.getElementById('compare-chart-section');
+    const tableSection = document.getElementById('compare-table-section');
+    const chartEl = document.getElementById('compare-chart');
+    const tbody = document.getElementById('compare-tbody');
+
+    const params = new URLSearchParams(location.search);
+    let range = CHART_RANGES.includes(params.get('range')) ? params.get('range') : '1y';
+    let selectedIds = (params.get('items') ?? 'BBCA,ihsg')
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean)
+      .slice(0, config.maxItems);
+
+    let catalog = [];
+    const seriesCache = new Map();
+    let plot;
+
+    function palette() {
+      const style = getComputedStyle(document.documentElement);
+
+      return [
+        style.getPropertyValue('--series-1').trim() || '#2e3a8c',
+        style.getPropertyValue('--series-2').trim() || '#c0662a',
+        style.getPropertyValue('--series-3').trim() || '#2d8a7c',
+        style.getPropertyValue('--series-4').trim() || '#9a3e6c',
+        style.getPropertyValue('--series-5').trim() || '#9c8420',
+      ];
+    }
+
+    function syncUrl() {
+      const next = new URLSearchParams();
+
+      if (selectedIds.length > 0) {
+        next.set('items', selectedIds.join(','));
+      }
+
+      if (range !== '1y') {
+        next.set('range', range);
+      }
+
+      const query = next.toString();
+
+      history.replaceState(null, '', query ? `?${query}` : location.pathname);
+    }
+
+    function resolveItem(rawId) {
+      const upper = rawId.toUpperCase();
+      const lower = rawId.toLowerCase();
+
+      return catalog.find((item) => item.id === upper || item.id === lower);
+    }
+
+    async function loadSeries(item) {
+      const key = `${item.kind}:${item.id}`;
+
+      if (seriesCache.has(key)) {
+        return seriesCache.get(key);
+      }
+
+      const url = item.kind === 'stock' ? `/api/stocks/${item.id}.json` : `/api/indices/${item.id}.json`;
+      const response = await fetch(url);
+
+      if (!response.ok) {
+        throw new Error(`Failed to fetch ${url}`);
+      }
+
+      const json = await response.json();
+      const points = item.kind === 'stock'
+        ? (json.history ?? []).map((point) => ({ date: point.date, value: point.adj_close ?? point.close }))
+        : (json.series ?? []);
+
+      const loaded = { id: item.id, kind: item.kind, label: item.label, points };
+
+      seriesCache.set(key, loaded);
+
+      return loaded;
+    }
+
+    function renderChips() {
+      const colors = palette();
+
+      chipsEl.replaceChildren(...selectedIds.map((rawId, index) => {
+        const item = resolveItem(rawId);
+        const li = document.createElement('li');
+        const dot = document.createElement('span');
+        const text = document.createElement('span');
+        const remove = document.createElement('button');
+
+        li.className = 'chip';
+        dot.className = 'chip-dot';
+        dot.style.background = colors[index % colors.length];
+        text.textContent = item ? item.label : rawId;
+        remove.type = 'button';
+        remove.className = 'chip-x';
+        remove.textContent = '×';
+        remove.addEventListener('click', () => {
+          selectedIds = selectedIds.filter((id) => id !== rawId);
+          renderAll();
+        });
+
+        li.append(dot, text, remove);
+
+        return li;
+      }));
+    }
+
+    function renderResults() {
+      const needle = input.value.trim().toLowerCase();
+
+      if (!needle) {
+        resultsEl.hidden = true;
+
+        return;
+      }
+
+      const matches = catalog
+        .filter((item) => item.id.toLowerCase().includes(needle) || item.label.toLowerCase().includes(needle) || item.name.toLowerCase().includes(needle))
+        .slice(0, 12);
+
+      if (matches.length === 0) {
+        resultsEl.hidden = true;
+
+        return;
+      }
+
+      resultsEl.replaceChildren(...matches.map((item) => {
+        const li = document.createElement('li');
+        const btn = document.createElement('button');
+
+        btn.type = 'button';
+        btn.textContent = `${item.label} — ${item.name} (${item.kind === 'stock' ? config.labels.stockKind : config.labels.indexKind})`;
+        btn.addEventListener('click', () => {
+          if (selectedIds.length >= config.maxItems) {
+            noteEl.textContent = config.labels.maxNotice;
+          } else if (!selectedIds.some((id) => id.toLowerCase() === item.id.toLowerCase())) {
+            selectedIds = [...selectedIds, item.id];
+            noteEl.textContent = '';
+          }
+
+          input.value = '';
+          resultsEl.hidden = true;
+          renderAll();
+        });
+
+        li.append(btn);
+
+        return li;
+      }));
+      resultsEl.hidden = false;
+    }
+
+    async function renderAll() {
+      syncUrl();
+      renderChips();
+
+      for (const btn of document.querySelectorAll('#compare-range button')) {
+        btn.setAttribute('aria-pressed', btn.dataset.range === range ? 'true' : 'false');
+      }
+
+      const resolved = selectedIds.map(resolveItem).filter(Boolean);
+
+      if (resolved.length === 0) {
+        emptyEl.textContent = config.labels.empty;
+        emptyEl.hidden = false;
+        chartSection.hidden = true;
+        tableSection.hidden = true;
+
+        return;
+      }
+
+      emptyEl.textContent = config.labels.loading;
+      emptyEl.hidden = false;
+
+      const loaded = await Promise.all(resolved.map(loadSeries));
+      const { dates, series } = rebaseSeries(loaded, range);
+
+      if (dates.length < 2 || series.length === 0) {
+        emptyEl.textContent = config.labels.empty;
+        chartSection.hidden = true;
+        tableSection.hidden = true;
+
+        return;
+      }
+
+      emptyEl.hidden = true;
+      chartSection.hidden = false;
+      tableSection.hidden = false;
+
+      const colors = palette();
+      const style = getComputedStyle(document.documentElement);
+      const axisInk = style.getPropertyValue('--muted').trim() || '#6a655c';
+      const gridRule = style.getPropertyValue('--rule').trim() || '#e0dcd3';
+      const xs = dates.map((date) => Date.parse(`${date}T00:00:00Z`) / 1000);
+      const data = [xs, ...series.map((item) => item.values)];
+
+      if (plot) {
+        plot.destroy();
+      }
+
+      plot = new uPlot({
+        width: Math.max(chartEl.clientWidth, 260),
+        height: 340,
+        axes: [
+          { stroke: axisInk, grid: { stroke: gridRule, width: 1 } },
+          { stroke: axisInk, grid: { stroke: gridRule, width: 1 }, size: 56 },
+        ],
+        series: [
+          {},
+          ...series.map((item, index) => ({
+            label: item.label,
+            stroke: colors[index % colors.length],
+            width: 2,
+          })),
+        ],
+      }, data, chartEl);
+
+      tbody.replaceChildren(...series.map((item, index) => {
+        const tr = document.createElement('tr');
+        const tdName = document.createElement('td');
+        const dot = document.createElement('span');
+
+        dot.className = 'chip-dot';
+        dot.style.background = colors[index % colors.length];
+        dot.style.marginRight = '6px';
+        tdName.append(dot, document.createTextNode(item.label));
+
+        const tdKind = document.createElement('td');
+
+        tdKind.textContent = item.kind === 'stock' ? config.labels.stockKind : config.labels.indexKind;
+
+        const tdRet = document.createElement('td');
+
+        tdRet.className = `num mono ${item.return_pct > 0 ? 'pos' : item.return_pct < 0 ? 'neg' : ''}`;
+        tdRet.textContent = formatPercent(item.return_pct, config.locale);
+
+        const tdStart = document.createElement('td');
+
+        tdStart.className = 'num mono';
+        tdStart.textContent = formatDate(item.start_date, config.locale);
+
+        const tdEnd = document.createElement('td');
+
+        tdEnd.className = 'num mono';
+        tdEnd.textContent = formatDate(item.end_date, config.locale);
+
+        const tdLatest = document.createElement('td');
+
+        tdLatest.className = 'num mono';
+        tdLatest.textContent = formatNumber(item.last_value, config.locale, 2);
+
+        tr.append(tdName, tdKind, tdRet, tdStart, tdEnd, tdLatest);
+
+        return tr;
+      }));
+    }
+
+    async function init() {
+      const [stocksRes, indicesRes] = await Promise.all([fetch('/api/stocks.json'), fetch('/api/indices.json')]);
+      const stocksJson = await stocksRes.json();
+      const indicesJson = await indicesRes.json();
+
+      catalog = [
+        ...(indicesJson.indices ?? []).map((item) => ({ id: item.id, kind: 'index', label: item.code === 'COMPOSITE' ? 'IHSG' : item.code, name: item.name })),
+        ...(stocksJson.stocks ?? []).map((item) => ({ id: item.code, kind: 'stock', label: item.code, name: item.name })),
+      ];
+
+      input.addEventListener('input', renderResults);
+
+      for (const btn of document.querySelectorAll('#compare-range button')) {
+        btn.addEventListener('click', () => {
+          range = btn.dataset.range;
+          renderAll();
+        });
+      }
+
+      for (const btn of document.querySelectorAll('[data-preset]')) {
+        btn.addEventListener('click', () => {
+          selectedIds = btn.dataset.preset.split(',').slice(0, config.maxItems);
+          noteEl.textContent = '';
+          renderAll();
+        });
+      }
+
+      window.addEventListener('resize', renderAll);
+      window.addEventListener('themechange', renderAll);
+
+      renderAll();
+    }
+
+    init();
+  </script>
+</Base>
+
+<style is:global>
+  .picker {
+    margin: var(--s-4) 0;
+    display: grid;
+    gap: var(--s-3);
+  }
+
+  .picker-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-3);
+  }
+
+  .picker-field {
+    position: relative;
+    flex: 1 1 320px;
+    max-width: 480px;
+  }
+
+  .picker-results {
+    position: absolute;
+    z-index: 20;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    list-style: none;
+    margin: 0;
+    padding: var(--s-1) 0;
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--r-1);
+    background: var(--surface);
+    box-shadow: var(--shadow-pop);
+    max-height: 280px;
+    overflow-y: auto;
+  }
+
+  .picker-results button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    border: 0;
+    background: none;
+    padding: var(--s-2) var(--s-3);
+    color: var(--ink);
+    font-size: var(--fs-sm);
+    cursor: pointer;
+  }
+
+  .picker-results button:hover {
+    background: var(--accent-wash);
+  }
+
+  .quick-picks {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-2);
+  }
+
+  .selected-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-2);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-2);
+    padding: var(--s-1) var(--s-3);
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--r-1);
+    background: var(--surface);
+    font-size: var(--fs-sm);
+  }
+
+  .chip-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+
+  .chip-x {
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font-size: 1rem;
+    cursor: pointer;
+    padding: 0;
+    line-height: 1;
+  }
+
+  .chart-card {
+    padding: var(--s-4);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-1);
+    background: var(--surface);
+    margin: var(--s-3) 0 var(--s-6);
+  }
+
+  .chart {
+    width: 100%;
+    margin-top: var(--s-3);
+  }
+
+  .table-scroll {
+    overflow-x: auto;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-1);
+    background: var(--surface);
+    margin: var(--s-3) 0 var(--s-6);
+  }
+
+  .pos {
+    color: var(--up);
+  }
+
+  .neg {
+    color: var(--down);
+  }
+
+  .small {
+    font-size: var(--fs-xs);
+  }
+</style>

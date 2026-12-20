@@ -1,0 +1,71 @@
+{
+  "draw": 0,
+  "recordsTotal": 4,
+  "recordsFiltered": 4,
+  "data": [
+    {
+      "No": 1,
+      "IndexSummaryID": 198980,
+      "Date": "2026-12-18T00:00:00",
+      "IndexCode": "COMPOSITE",
+      "Previous": 5061.281,
+      "Highest": 5191.499,
+      "Lowest": 5094.385,
+      "Close": 5191.499,
+      "NumberOfStock": 521,
+      "Change": 130.218,
+      "Volume": 21032041109,
+      "Value": 11040373617415,
+      "Frequency": 1048431,
+      "MarketCapital": 8643157599782730
+    },
+    {
+      "No": 2,
+      "IndexSummaryID": 198981,
+      "Date": "2026-12-18T00:00:00",
+      "IndexCode": "LQ45",
+      "Previous": 528.649,
+      "Highest": 546.917,
+      "Lowest": 532.095,
+      "Close": 546.917,
+      "NumberOfStock": 45,
+      "Change": 18.268,
+      "Volume": 7128883789,
+      "Value": 6078630413681,
+      "Frequency": 304223,
+      "MarketCapital": 3693447122262090
+    },
+    {
+      "No": 4,
+      "IndexSummaryID": 198989,
+      "Date": "2026-12-18T00:00:00",
+      "IndexCode": "IDX30",
+      "Previous": 297.975,
+      "Highest": 308.626,
+      "Lowest": 299.879,
+      "Close": 308.626,
+      "NumberOfStock": 30,
+      "Change": 10.651,
+      "Volume": 6827087451,
+      "Value": 5550837457110,
+      "Frequency": 261355,
+      "MarketCapital": 3175454450144020
+    },
+    {
+      "No": 31,
+      "IndexSummaryID": 198994,
+      "Date": "2026-12-18T00:00:00",
+      "IndexCode": "I-GRADE",
+      "Previous": 126.271,
+      "Highest": 131.998,
+      "Lowest": 127.182,
+      "Close": 131.998,
+      "NumberOfStock": 30,
+      "Change": 5.727,
+      "Volume": 3395117841,
+      "Value": 4852455713480,
+      "Frequency": 231395,
+      "MarketCapital": 2566927696293350
+    }
+  ]
+}

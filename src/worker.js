@@ -1,0 +1,202 @@
+// Does three jobs; everything else is a static asset (see `run_worker_first` in wrangler.toml).
+// 1. Sends a first-time visitor of "/" to the English page when Cloudflare says they are outside Indonesia.
+// 2. Sends an old stock code (page, API JSON, or CSV path) to the current code with a 301. The map comes from
+//    /stock-codes.json, so the lookup needs no redirect line per code.
+// 3. Builds /csv/prices/<CODE>.csv on the fly from /api/stocks/<CODE>.json to stay under Cloudflare's file limit.
+
+const STOCK_PATH = /^\/(en\/)?saham\/([A-Za-z0-9_-]+)\/?$/;
+const API_PATH = /^\/api\/stocks\/([A-Za-z0-9_-]+)\.json$/;
+const CSV_PATH = /^\/csv\/(prices|dividends|splits|financials|shareholders|investor-types)\/([A-Za-z0-9_-]+)\.csv$/;
+const CRAWLER_USER_AGENT = /bot|crawl|spider|slurp|preview|facebookexternalhit|lighthouse/i;
+const CSV_DATASETS = {
+  prices: {
+    field: 'history',
+    columns: ['date', 'open', 'high', 'low', 'close', 'adj_close', 'volume', 'value', 'source'],
+  },
+  dividends: {
+    field: 'dividends',
+    columns: ['ex_date', 'amount', 'currency', 'source'],
+  },
+  splits: {
+    field: 'splits',
+    columns: ['date', 'numerator', 'denominator', 'source'],
+  },
+  financials: {
+    field: 'financials',
+    columns: ['period_end', 'period', 'currency', 'revenue', 'net_profit', 'total_assets', 'total_liabilities', 'total_equity', 'eps', 'published', 'source_url'],
+  },
+  shareholders: {
+    field: 'shareholders',
+    columns: ['date', 'holder', 'shares', 'percentage', 'source'],
+  },
+  'investor-types': {
+    field: 'investor_types',
+    columns: [
+      'date', 'local_is', 'local_cp', 'local_pf', 'local_ib', 'local_id', 'local_mf', 'local_sc', 'local_fd', 'local_ot', 'local_total',
+      'foreign_is', 'foreign_cp', 'foreign_pf', 'foreign_ib', 'foreign_id', 'foreign_mf', 'foreign_sc', 'foreign_fd', 'foreign_ot', 'foreign_total', 'source',
+    ],
+  },
+};
+
+function chosenLanguage(request) {
+  const cookie = /(?:^|;\s*)lang=(id|en)(?:;|$)/.exec(request.headers.get('Cookie') ?? '');
+
+  return cookie ? cookie[1] : null;
+}
+
+function prefersEnglish(request) {
+  const language = chosenLanguage(request);
+
+  if (language) {
+    return language === 'en';
+  }
+
+  const country = request.cf?.country;
+
+  return Boolean(country) && country !== 'ID';
+}
+
+async function serveHome(request, env) {
+  const userAgent = request.headers.get('User-Agent') ?? '';
+
+  if (!CRAWLER_USER_AGENT.test(userAgent) && prefersEnglish(request)) {
+    return new Response(null, {
+      status: 302,
+      headers: { Location: `/en/${new URL(request.url).search}`, 'Cache-Control': 'private, no-store', Vary: 'Cookie' },
+    });
+  }
+
+  const response = await env.ASSETS.fetch(request);
+  const home = new Response(response.body, response);
+
+  home.headers.append('Vary', 'Cookie');
+
+  return home;
+}
+
+async function currentCode(env, request, code) {
+  const response = await env.ASSETS.fetch(new URL('/stock-codes.json', request.url));
+
+  if (!response.ok) {
+    return null;
+  }
+
+  return (await response.json())[code.toUpperCase()] ?? null;
+}
+
+function withCors(response) {
+  const headers = new Headers(response.headers);
+
+  headers.set('Access-Control-Allow-Origin', '*');
+
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+function redirectTo(location) {
+  return new Response(null, {
+    status: 301,
+    headers: {
+      Location: location,
+      'Access-Control-Allow-Origin': '*',
+      'Cache-Control': 'public, max-age=3600',
+    },
+  });
+}
+
+async function redirectOldCode(request, env, url, code, target) {
+  const current = await currentCode(env, request, code);
+
+  if (current && current.toUpperCase() !== code.toUpperCase()) {
+    return redirectTo(`${target(current)}${url.search}`);
+  }
+
+  return withCors(await env.ASSETS.fetch(request));
+}
+
+function csvCell(value) {
+  if (value === null || value === undefined) {
+    return '';
+  }
+
+  const text = String(value);
+
+  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}
+
+function toCsv(rows, columns) {
+  const lines = [
+    columns.join(','),
+    ...rows.map((row) => columns.map((column) => csvCell(row?.[column])).join(',')),
+  ];
+
+  return `${lines.join('\n')}\n`;
+}
+
+function csvResponse(rows, columns) {
+  return new Response(toCsv(rows, columns), {
+    headers: {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Access-Control-Allow-Origin': '*',
+      'Cache-Control': 'public, max-age=3600',
+    },
+  });
+}
+
+async function serveStockCsv(request, env, url, datasetName, code) {
+  const upper = code.toUpperCase();
+  const current = await currentCode(env, request, upper);
+
+  if (current && current.toUpperCase() !== upper) {
+    return redirectTo(`/csv/${datasetName}/${current}.csv${url.search}`);
+  }
+
+  const resolvedCode = current?.toUpperCase() ?? upper;
+  const asset = await env.ASSETS.fetch(new URL(`/api/stocks/${resolvedCode}.json`, request.url));
+
+  if (asset.status === 404) {
+    return withCors(new Response('Not found', { status: 404 }));
+  }
+
+  if (!asset.ok) {
+    return withCors(asset);
+  }
+
+  const stock = await asset.json();
+  const dataset = CSV_DATASETS[datasetName];
+
+  return csvResponse(Array.isArray(stock[dataset.field]) ? stock[dataset.field] : [], dataset.columns);
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (url.pathname === '/') {
+      return serveHome(request, env);
+    }
+
+    const page = STOCK_PATH.exec(url.pathname);
+
+    if (page) {
+      return redirectOldCode(request, env, url, page[2], (current) => `/${page[1] ? 'en/' : ''}saham/${current}/`);
+    }
+
+    const api = API_PATH.exec(url.pathname);
+
+    if (api) {
+      return redirectOldCode(request, env, url, api[1], (current) => `/api/stocks/${current}.json`);
+    }
+
+    const csv = CSV_PATH.exec(url.pathname);
+
+    if (csv) {
+      return serveStockCsv(request, env, url, csv[1], csv[2]);
+    }
+
+    return env.ASSETS.fetch(request);
+  },
+};

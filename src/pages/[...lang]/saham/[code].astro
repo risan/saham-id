@@ -1,0 +1,523 @@
+---
+import Base from '../../../layouts/Base.astro';
+import { allStocks } from '../../../lib/data.js';
+import { formatCompact, formatDate, formatNumber, formatPercent } from '../../../lib/format.js';
+import { localePaths, localizeHref } from '../../../lib/i18n.js';
+import { icon } from '../../../lib/icons.js';
+import * as m from '../../../paraglide/messages.js';
+
+export const getStaticPaths = () => {
+  const stocks = allStocks();
+
+  return localePaths(stocks.map((stock) => ({ code: stock.code }))).map((entry) => ({
+    ...entry,
+    props: { stock: stocks.find((stock) => stock.code === entry.params.code) },
+  }));
+};
+
+const { stock } = Astro.props;
+const locale = Astro.currentLocale ?? 'id';
+const delisted = stock.status === 'delisted';
+
+const figures = [
+  [m.col_close(), formatNumber(stock.close, locale)],
+  [m.label_adj_close(), formatNumber(stock.adj_close, locale, 2)],
+  [m.col_change(), formatNumber(stock.change, locale)],
+  [m.col_volume(), formatCompact(stock.volume, locale)],
+  [m.col_value(), formatCompact(stock.value, locale)],
+  [m.col_market_value(), formatCompact(stock.market_value, locale)],
+  [m.col_return_1y(), formatPercent(stock.return_1y, locale)],
+  [m.label_pe_ratio(), formatNumber(stock.pe_ratio, locale, 2)],
+  [m.label_pb_ratio(), formatNumber(stock.pb_ratio, locale, 2)],
+  [m.label_roe(), formatPercent(stock.roe, locale)],
+  [m.label_eps_ttm(), formatNumber(stock.eps_ttm, locale, 2)],
+  [m.label_last_date(), formatDate(stock.last_date, locale)],
+];
+
+const profile = [
+  [m.label_sector(), stock.sector],
+  [m.label_sub_sector(), stock.sub_sector],
+  [m.label_industry(), stock.industry],
+  [m.label_board(), stock.board],
+  [m.label_listing_date(), stock.listing_date ? formatDate(stock.listing_date, locale) : null],
+  [m.label_listed_shares(), formatNumber(stock.listed_shares, locale)],
+  [m.label_status(), delisted ? m.status_delisted() : m.status_active()],
+];
+
+const series = stock.history
+  .filter((point) => point.close !== null || point.adj_close !== null)
+  .map((point) => [point.date, point.close, point.adj_close, point.volume ?? 0]);
+
+const RANGES = [
+  ['1m', m.period_1m()],
+  ['6m', m.period_6m()],
+  ['ytd', m.period_ytd()],
+  ['1y', m.period_1y()],
+  ['3y', m.period_3y()],
+  ['5y', m.period_5y()],
+  ['all', m.period_all()],
+];
+
+const hasCorporateActions = stock.splits.length > 0 || stock.dividends.length > 0;
+const latestOwnership = stock.investor_types.at(-1) ?? null;
+const ownershipGrandTotal = latestOwnership ? latestOwnership.local_total + latestOwnership.foreign_total : 0;
+
+const INVESTOR_CATEGORIES = [
+  ['is', m.inv_is()],
+  ['cp', m.inv_cp()],
+  ['pf', m.inv_pf()],
+  ['ib', m.inv_ib()],
+  ['id', m.inv_id()],
+  ['mf', m.inv_mf()],
+  ['sc', m.inv_sc()],
+  ['fd', m.inv_fd()],
+  ['ot', m.inv_ot()],
+];
+
+const pct = (value) => (ownershipGrandTotal > 0 ? formatPercent(value / ownershipGrandTotal, locale) : '-');
+const websiteHref = stock.website
+  ? (stock.website.startsWith('http') ? stock.website : `https://${stock.website}`)
+  : null;
+---
+
+<Base title={m.stock_title({ code: stock.code, name: stock.name })} section="stocks">
+  <div class="stock-head">
+    <div>
+      <h1 class="page-title"><span class="mono">{stock.code}</span> <span class="muted">{stock.name}</span></h1>
+      <p class="stock-actions">
+        <a class="btn" href={`${localizeHref('/compare/', locale)}?items=${stock.code},ihsg&range=1y`}>
+          <Fragment set:html={icon('arrow-left-right', { size: 15 })} />
+          {m.stock_compare_link()}
+        </a>
+        <a class="btn" href={`/api/stocks/${stock.code}.json`}>
+          <Fragment set:html={icon('download', { size: 15 })} />
+          {m.download_stock_json({ code: stock.code })}
+        </a>
+        <a class="btn" href={`/csv/prices/${stock.code}.csv`}>
+          <Fragment set:html={icon('download', { size: 15 })} />
+          {m.download_stock_csv({ code: stock.code })}
+        </a>
+      </p>
+    </div>
+  </div>
+
+  {delisted && <p class="notice">{m.stock_delisted()}</p>}
+
+  <h2>{m.stock_figures()}</h2>
+  <dl class="figures">
+    {figures.map(([label, value]) => <div><dt>{label}</dt><dd class="mono">{value}</dd></div>)}
+  </dl>
+
+  <h2>{m.stock_chart()}</h2>
+  {series.length > 1 ? (
+    <div class="chart-card">
+      <div class="chart-controls">
+        <div class="seg" role="group" aria-label={m.chart_range_label()} id="range-group">
+          {RANGES.map(([key, label]) => (
+            <button type="button" data-range={key} aria-pressed={key === '1y' ? 'true' : 'false'}>{label}</button>
+          ))}
+        </div>
+        <div class="seg" role="group" id="mode-group">
+          <button type="button" data-mode="adj" aria-pressed="true">{m.chart_adjusted()}</button>
+          <button type="button" data-mode="raw" aria-pressed="false">{m.chart_raw()}</button>
+        </div>
+      </div>
+      <div id="price-chart" class="chart" data-series={JSON.stringify(series)} data-has-ca={hasCorporateActions ? '1' : '0'}></div>
+      <h3 class="vol-heading">{m.stock_volume_chart()}</h3>
+      <div id="volume-chart" class="chart"></div>
+    </div>
+  ) : (
+    <p class="muted">{m.stock_no_history()}</p>
+  )}
+
+  <h2>{m.stock_corporate_actions()}</h2>
+  {hasCorporateActions ? (
+    <div class="ca-grid">
+      {stock.splits.length > 0 && (
+        <div>
+          <h3>{m.stock_splits()}</h3>
+          <div class="table-scroll">
+            <table class="tbl">
+              <thead>
+                <tr>
+                  <th>{m.col_date()}</th>
+                  <th class="num">{m.col_ratio()}</th>
+                  <th>{m.col_source()}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...stock.splits].reverse().map((split) => (
+                  <tr>
+                    <td class="mono">{formatDate(split.date, locale)}</td>
+                    <td class="num mono">{split.numerator}:{split.denominator}</td>
+                    <td class="mono">{split.source}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+      {stock.dividends.length > 0 && (
+        <div>
+          <h3>{m.stock_dividends()}</h3>
+          <div class="table-scroll">
+            <table class="tbl">
+              <thead>
+                <tr>
+                  <th>{m.col_ex_date()}</th>
+                  <th class="num">{m.col_amount()}</th>
+                  <th>{m.col_currency()}</th>
+                  <th>{m.col_source()}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...stock.dividends].reverse().slice(0, 40).map((div) => (
+                  <tr>
+                    <td class="mono">{formatDate(div.ex_date, locale)}</td>
+                    <td class="num mono">{formatNumber(div.amount, locale, 2)}</td>
+                    <td class="mono">{div.currency}</td>
+                    <td class="mono">{div.source}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  ) : (
+    <p class="muted">{m.stock_no_corporate_actions()}</p>
+  )}
+
+  <h2>{m.stock_financials()}</h2>
+  {stock.financials.length > 0 ? (
+    <div class="table-scroll">
+      <table class="tbl">
+        <thead>
+          <tr>
+            <th>{m.col_period_end()}</th>
+            <th>{m.col_period()}</th>
+            <th>{m.col_currency()}</th>
+            <th class="num">{m.col_revenue()}</th>
+            <th class="num">{m.col_net_profit()}</th>
+            <th class="num">{m.col_total_assets()}</th>
+            <th class="num">{m.col_total_liabilities()}</th>
+            <th class="num">{m.col_total_equity()}</th>
+            <th class="num">{m.col_eps()}</th>
+            <th>{m.col_report_link()}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {[...stock.financials].reverse().map((row) => (
+            <tr>
+              <td class="mono nowrap">{formatDate(row.period_end, locale)}</td>
+              <td class="mono">{row.period}</td>
+              <td class="mono">{row.currency ?? '-'}</td>
+              <td class="num mono">{formatCompact(row.revenue, locale)}</td>
+              <td class="num mono">{formatCompact(row.net_profit, locale)}</td>
+              <td class="num mono">{formatCompact(row.total_assets, locale)}</td>
+              <td class="num mono">{formatCompact(row.total_liabilities, locale)}</td>
+              <td class="num mono">{formatCompact(row.total_equity, locale)}</td>
+              <td class="num mono">{formatNumber(row.eps, locale, 2)}</td>
+              <td>{row.source_url ? <a href={row.source_url} rel="noopener">{row.published ? formatDate(row.published, locale) : 'ZIP/PDF'}</a> : '-'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  ) : (
+    <p class="muted">{m.stock_no_financials()}</p>
+  )}
+
+  <h2>{m.stock_shareholders()}</h2>
+  {latestOwnership || stock.shareholders.length > 0 ? (
+    <div class="ownership-grid">
+      {latestOwnership && (
+        <div>
+          <h3>{m.stock_investor_types()}</h3>
+          <p class="muted small">{m.stock_investor_types_note({ date: formatDate(latestOwnership.date, locale), months: stock.investor_types.length })}</p>
+          <div class="table-scroll">
+            <table class="tbl">
+              <thead>
+                <tr>
+                  <th>{m.col_investor_type()}</th>
+                  <th class="num">{m.col_local()}</th>
+                  <th class="num">{m.col_foreign()}</th>
+                  <th class="num">{m.col_total()}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {INVESTOR_CATEGORIES.map(([key, label]) => {
+                  const localVal = latestOwnership[`local_${key}`];
+                  const foreignVal = latestOwnership[`foreign_${key}`];
+
+                  return (
+                    <tr>
+                      <td>{label}</td>
+                      <td class="num mono">{pct(localVal)}</td>
+                      <td class="num mono">{pct(foreignVal)}</td>
+                      <td class="num mono">{pct(localVal + foreignVal)}</td>
+                    </tr>
+                  );
+                })}
+                <tr class="total-row">
+                  <td><strong>{m.inv_total()}</strong></td>
+                  <td class="num mono"><strong>{pct(latestOwnership.local_total)}</strong></td>
+                  <td class="num mono"><strong>{pct(latestOwnership.foreign_total)}</strong></td>
+                  <td class="num mono"><strong>{pct(ownershipGrandTotal)}</strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+      {stock.shareholders.length > 0 && (
+        <div>
+          <h3>{m.stock_holders_note()}</h3>
+          <div class="table-scroll">
+            <table class="tbl">
+              <thead>
+                <tr>
+                  <th>{m.col_date()}</th>
+                  <th>{m.col_holder()}</th>
+                  <th class="num">{m.col_shares()}</th>
+                  <th class="num">{m.col_percentage()}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...stock.shareholders].reverse().map((row) => (
+                  <tr>
+                    <td class="mono nowrap">{formatDate(row.date, locale)}</td>
+                    <td>{row.holder}</td>
+                    <td class="num mono">{formatCompact(row.shares, locale)}</td>
+                    <td class="num mono">{row.percentage !== null ? formatNumber(row.percentage, locale, 3) : '-'}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  ) : (
+    <p class="muted">{m.stock_no_shareholders()}</p>
+  )}
+
+  <h2>{m.stock_profile()}</h2>
+  <dl class="figures">
+    {profile.filter(([, value]) => value).map(([label, value]) => <div><dt>{label}</dt><dd>{value}</dd></div>)}
+    {websiteHref && <div><dt>{m.label_website()}</dt><dd><a href={websiteHref} rel="noopener">{stock.website}</a></dd></div>}
+  </dl>
+
+  <h2>{m.stock_data_links()}</h2>
+  <ul>
+    <li><a href={`/api/stocks/${stock.code}.json`} class="mono">/api/stocks/{stock.code}.json</a></li>
+    <li><a href={`/csv/prices/${stock.code}.csv`} class="mono">/csv/prices/{stock.code}.csv</a></li>
+  </ul>
+
+  <script>
+    import uPlot from 'uplot';
+    import 'uplot/dist/uPlot.min.css';
+    import { rangeStartDate } from '../../../lib/compare.js';
+
+    const priceEl = document.getElementById('price-chart');
+    const volEl = document.getElementById('volume-chart');
+
+    if (priceEl && volEl) {
+      const allPoints = JSON.parse(priceEl.dataset.series);
+      let range = '1y';
+      let mode = 'adj';
+      let pricePlot;
+      let volPlot;
+
+      function colors() {
+        const style = getComputedStyle(document.documentElement);
+
+        return {
+          accent: style.getPropertyValue('--accent').trim() || '#2e3a8c',
+          soga: style.getPropertyValue('--soga').trim() || '#8e4e24',
+          ink: style.getPropertyValue('--muted').trim() || '#6a655c',
+          rule: style.getPropertyValue('--rule').trim() || '#e0dcd3',
+        };
+      }
+
+      function slicePoints() {
+        const lastDate = allPoints.at(-1)?.[0];
+        const start = rangeStartDate(lastDate, range);
+
+        if (!start) {
+          return allPoints;
+        }
+
+        const sliced = allPoints.filter(([date]) => date >= start);
+
+        return sliced.length > 1 ? sliced : allPoints;
+      }
+
+      function render() {
+        const points = slicePoints();
+        const xs = points.map(([date]) => Date.parse(`${date}T00:00:00Z`) / 1000);
+        const ys = points.map(([, close, adj]) => (mode === 'adj' ? (adj ?? close) : (close ?? adj)));
+        const vs = points.map(([, , , vol]) => vol ?? 0);
+        const palette = colors();
+        const width = Math.max(priceEl.clientWidth, 260);
+
+        if (pricePlot) {
+          pricePlot.destroy();
+        }
+
+        if (volPlot) {
+          volPlot.destroy();
+        }
+
+        pricePlot = new uPlot({
+          width,
+          height: 280,
+          legend: { show: false },
+          axes: [
+            { stroke: palette.ink, grid: { stroke: palette.rule, width: 1 } },
+            { stroke: palette.ink, grid: { stroke: palette.rule, width: 1 }, size: 68 },
+          ],
+          series: [
+            {},
+            { stroke: palette.accent, width: 1.75 },
+          ],
+        }, [xs, ys], priceEl);
+
+        volPlot = new uPlot({
+          width,
+          height: 110,
+          legend: { show: false },
+          axes: [
+            { stroke: palette.ink, grid: { stroke: palette.rule, width: 1 } },
+            { stroke: palette.ink, grid: { stroke: palette.rule, width: 1 }, size: 68 },
+          ],
+          series: [
+            {},
+            {
+              stroke: palette.soga,
+              fill: `${palette.soga}33`,
+              width: 1,
+              paths: uPlot.paths.bars({ size: [0.6, 12] }),
+            },
+          ],
+        }, [xs, vs], volEl);
+      }
+
+      for (const btn of document.querySelectorAll('#range-group button')) {
+        btn.addEventListener('click', () => {
+          range = btn.dataset.range;
+
+          for (const other of document.querySelectorAll('#range-group button')) {
+            other.setAttribute('aria-pressed', other === btn ? 'true' : 'false');
+          }
+
+          render();
+        });
+      }
+
+      for (const btn of document.querySelectorAll('#mode-group button')) {
+        btn.addEventListener('click', () => {
+          mode = btn.dataset.mode;
+
+          for (const other of document.querySelectorAll('#mode-group button')) {
+            other.setAttribute('aria-pressed', other === btn ? 'true' : 'false');
+          }
+
+          render();
+        });
+      }
+
+      window.addEventListener('resize', render);
+      window.addEventListener('themechange', render);
+      render();
+    }
+  </script>
+</Base>
+
+<style>
+  .stock-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-2);
+    margin: var(--s-3) 0 var(--s-4);
+  }
+
+  .figures {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: var(--s-4);
+    padding: var(--s-4);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-1);
+    background: var(--surface);
+    margin: var(--s-3) 0 var(--s-6);
+  }
+
+  .figures dt {
+    color: var(--muted);
+    font-size: var(--fs-xs);
+  }
+
+  .figures dd {
+    margin: var(--s-1) 0 0;
+    font-weight: var(--fw-strong);
+  }
+
+  .chart-card {
+    padding: var(--s-4);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-1);
+    background: var(--surface);
+    margin: var(--s-3) 0 var(--s-6);
+  }
+
+  .chart-controls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--s-3);
+    margin-bottom: var(--s-3);
+  }
+
+  .vol-heading {
+    margin: var(--s-4) 0 var(--s-2);
+    font-size: var(--fs-xs);
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .chart {
+    width: 100%;
+  }
+
+  .ca-grid,
+  .ownership-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: var(--s-5);
+    margin: var(--s-3) 0 var(--s-6);
+  }
+
+  .table-scroll {
+    overflow-x: auto;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-1);
+    background: var(--surface);
+    margin: var(--s-3) 0 var(--s-5);
+  }
+
+  .nowrap {
+    white-space: nowrap;
+  }
+
+  .small {
+    font-size: var(--fs-xs);
+  }
+
+  .total-row td {
+    border-top: 2px solid var(--rule-strong);
+  }
+</style>

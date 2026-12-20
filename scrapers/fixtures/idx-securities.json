@@ -1,0 +1,28 @@
+{
+ "draw": 0,
+ "recordsTotal": 3,
+ "recordsFiltered": 3,
+ "data": [
+  {
+   "Code": "AALI",
+   "Name": "Astra Agro Lestari Tbk.",
+   "ListingDate": "1997-12-09T00:00:00",
+   "Shares": 1924688333,
+   "ListingBoard": "Utama"
+  },
+  {
+   "Code": "BBCA",
+   "Name": "Bank Central Asia Tbk.",
+   "ListingDate": "2000-05-31T00:00:00",
+   "Shares": 122042299500,
+   "ListingBoard": "Utama"
+  },
+  {
+   "Code": "BBRI",
+   "Name": "Bank Rakyat Indonesia (Persero",
+   "ListingDate": "2003-11-10T00:00:00",
+   "Shares": 150043411587,
+   "ListingBoard": "Utama"
+  }
+ ]
+}

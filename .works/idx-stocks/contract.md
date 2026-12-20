@@ -15,6 +15,7 @@ Write with reksadana-id's `writeFileAtomic`; merge with `mergeRowsByDate` (never
 | `data/indices/<id>.csv` + `data/indices/indices.json` | `date,value` + metadata `[{id,code,name,source,start_date}]` | index-levels-and-compare |
 | `data/financials/<CODE>.csv` | `period_end,period,currency,revenue,net_profit,total_assets,total_liabilities,total_equity,eps,published,source_url` (`period` = `Q1..Q4` or `FY`) | financial-reports |
 | `data/shareholders/<CODE>.csv` | `date,holder,shares,percentage,source` | shareholders |
+| `data/shareholders/investor-types/<CODE>.csv` | `date,local_is,local_cp,local_pf,local_ib,local_id,local_mf,local_sc,local_fd,local_ot,local_total,foreign_is,foreign_cp,foreign_pf,foreign_ib,foreign_id,foreign_mf,foreign_sc,foreign_fd,foreign_ot,foreign_total,source` | shareholders |
 
 `status` in `stocks.csv`: `active` or `delisted`. Scrapers: zero npm dependencies, `fetch` + `node:fs`, User-Agent
 `Mozilla/5.0 (X11; Linux x86_64) saham-id-scraper`, plain requests only. Never try to get past a block (no headless

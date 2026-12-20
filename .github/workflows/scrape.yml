@@ -1,0 +1,128 @@
+name: Scrape
+
+on:
+  schedule:
+    # Every day at 22:17 UTC, which is 05:17 the next day in Jakarta (UTC+7). Not on the hour: GitHub delays
+    # runs scheduled at the top of the hour by hours.
+    - cron: '17 22 * * *'
+  workflow_dispatch:
+    inputs:
+      sources:
+        description: Which source to scrape
+        type: choice
+        options:
+          - all
+          - idx
+          - indices
+          - yahoo
+          - financials
+          - shareholders
+          - ksei
+        default: all
+
+permissions:
+  contents: write
+
+concurrency:
+  group: scrape
+  cancel-in-progress: false
+
+jobs:
+  scrape:
+    if: vars.DATA_FETCH_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: .node-version
+
+      - name: Decide sources
+        id: decide
+        run: sh scripts/decide-sources.sh "${{ inputs.sources || 'all' }}" >> "$GITHUB_OUTPUT"
+
+      - name: Scrape IDX prices
+        id: idx
+        if: (success() || failure()) && steps.decide.outputs.idx == 'true'
+        run: npm run scrape:idx
+
+      - name: Scrape index levels
+        id: indices
+        if: (success() || failure()) && steps.decide.outputs.indices == 'true'
+        run: npm run scrape:indices
+
+      - name: Scrape Yahoo history
+        id: yahoo
+        if: (success() || failure()) && steps.decide.outputs.yahoo == 'true'
+        run: npm run scrape:yahoo
+
+      - name: Scrape financial reports
+        id: financials
+        if: (success() || failure()) && steps.decide.outputs.financials == 'true'
+        run: npm run scrape:financials
+
+      - name: Scrape shareholders
+        id: shareholders
+        if: (success() || failure()) && steps.decide.outputs.shareholders == 'true'
+        run: npm run scrape:shareholders
+
+      - name: Scrape KSEI investor types
+        id: ksei
+        if: (success() || failure()) && steps.decide.outputs.ksei == 'true'
+        run: npm run scrape:ksei
+
+      - name: Write job summary
+        if: success() || failure()
+        run: |
+          {
+            echo "| Source | Outcome |"
+            echo "|---|---|"
+            echo "| IDX prices | ${{ steps.idx.outcome }} |"
+            echo "| IDX indices | ${{ steps.indices.outcome }} |"
+            echo "| Yahoo history | ${{ steps.yahoo.outcome }} |"
+            echo "| Financial reports | ${{ steps.financials.outcome }} |"
+            echo "| Shareholders | ${{ steps.shareholders.outcome }} |"
+            echo "| KSEI investor types | ${{ steps.ksei.outcome }} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # A scraper exits non-zero when its source fails. Still save what the other steps fetched;
+      # the failed days are retried on the next run.
+      - name: Commit and push changes
+        if: success() || failure()
+        run: |
+          data_changes="$(git status --porcelain -- data)"
+          state_changes=""
+
+          if [ -d .scrape-state ]; then
+            state_changes="$(git status --porcelain -- .scrape-state)"
+          fi
+
+          if [ -z "$data_changes$state_changes" ]; then
+            echo "No data changes."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if ! git add data; then
+            echo "Could not stage data changes." >&2
+            exit 1
+          fi
+
+          if [ -n "$state_changes" ] && ! git add .scrape-state; then
+            echo "Could not stage scraper state changes." >&2
+            exit 1
+          fi
+
+          git commit -m "Update data $(date -u +%F)"
+
+          # Someone may push to main while the scrape runs; rebase onto it instead of losing the data.
+          for attempt in 1 2 3; do
+            git pull --rebase origin "$GITHUB_REF_NAME" && git push && exit 0
+            sleep $((attempt * 10))
+          done
+
+          exit 1

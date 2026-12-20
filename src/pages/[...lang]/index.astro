@@ -1,0 +1,376 @@
+---
+import Base from '../../layouts/Base.astro';
+import { allStocks, stockSummary } from '../../lib/data.js';
+import { localePaths, localizeHref } from '../../lib/i18n.js';
+import { icon } from '../../lib/icons.js';
+import * as m from '../../paraglide/messages.js';
+
+export const getStaticPaths = () => localePaths();
+
+const locale = Astro.currentLocale ?? 'id';
+const stocks = allStocks().map(stockSummary);
+const sectors = [...new Set(stocks.map((stock) => stock.sector).filter(Boolean))].sort();
+const boards = [...new Set(stocks.map((stock) => stock.board).filter(Boolean))].sort();
+
+const COLUMNS = [
+  ['code', m.col_code(), 'text', true],
+  ['name', m.col_name(), 'text', true],
+  ['sector', m.col_sector(), 'text', true],
+  ['sub_sector', m.col_sub_sector(), 'text', false],
+  ['board', m.col_board(), 'text', true],
+  ['status', m.col_status(), 'text', false],
+  ['close', m.col_close(), 'number', true],
+  ['change', m.col_change(), 'number', true],
+  ['volume', m.col_volume(), 'number', true],
+  ['value', m.col_value(), 'number', true],
+  ['market_value', m.col_market_value(), 'number', true],
+  ['return_1y', m.col_return_1y(), 'percent', true],
+  ['pe_ratio', m.col_pe_ratio(), 'ratio', false],
+  ['pb_ratio', m.col_pb_ratio(), 'ratio', false],
+  ['roe', m.col_roe(), 'percent', false],
+  ['eps_ttm', m.col_eps_ttm(), 'ratio', false],
+  ['last_date', m.col_last_date(), 'text', false],
+];
+
+const pageData = {
+  locale,
+  columns: COLUMNS,
+  stocks,
+  hrefBase: localizeHref('/saham/', locale),
+  rowsShown: m.rows_shown({ count: '{count}' }),
+  statusLabels: { active: m.status_active(), delisted: m.status_delisted() },
+};
+---
+
+<Base title="Saham ID" description={m.site_description()} section="stocks">
+  <div class="intro">
+    <h1 class="page-title">{m.home_title()}</h1>
+    <p class="lede">{m.home_lede()}</p>
+  </div>
+  <div class="toolbar">
+    <label class="search">
+      <span class="visually-hidden">{m.search_label()}</span>
+      <Fragment set:html={icon('search', { size: 15 })} />
+      <input id="q" type="search" placeholder={m.search_placeholder()} autocomplete="off" spellcheck="false" />
+    </label>
+    <label class="filter-item">
+      <span>{m.filter_sector()}</span>
+      <select id="sector">
+        <option value="">{m.filter_all()}</option>
+        {sectors.map((sector) => <option value={sector}>{sector}</option>)}
+      </select>
+    </label>
+    <label class="filter-item">
+      <span>{m.filter_board()}</span>
+      <select id="board">
+        <option value="">{m.filter_all()}</option>
+        {boards.map((board) => <option value={board}>{board}</option>)}
+      </select>
+    </label>
+    <label class="filter-item">
+      <span>{m.filter_status()}</span>
+      <select id="status">
+        <option value="active">{m.status_active()}</option>
+        <option value="delisted">{m.status_delisted()}</option>
+        <option value="all">{m.filter_all()}</option>
+      </select>
+    </label>
+    <button class="btn" id="columns-btn" type="button" popovertarget="columns-pop">
+      <Fragment set:html={icon('columns-3', { size: 15 })} />
+      {m.columns_toggle()}
+    </button>
+    <div id="columns-pop" class="columns-pop" popover>
+      {COLUMNS.map(([key, label, , defaultVisible]) => (
+        <label class="column-opt">
+          <input type="checkbox" data-col-key={key} checked={defaultVisible} disabled={key === 'code'} />
+          <span>{label}</span>
+        </label>
+      ))}
+    </div>
+    <button class="btn" id="export" type="button">
+      <Fragment set:html={icon('download', { size: 15 })} />
+      {m.export_csv()}
+    </button>
+    <span id="count" class="mono muted count-badge"></span>
+  </div>
+  <div class="table-scroll">
+    <table id="table" class="tbl">
+      <thead>
+        <tr>
+          {COLUMNS.map(([key, label, kind]) => (
+            <th data-key={key} class={kind === 'text' ? '' : 'num'}>
+              <button type="button" class="sort-btn">{label}</button>
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <script id="page-data" type="application/json" set:html={JSON.stringify(pageData)} />
+  <script>
+    import { filterRows, sortRows, rowsToCsv, cellText } from '../../lib/explorer.js';
+
+    const STORAGE_KEY = 'explorer-columns';
+    const data = JSON.parse(document.getElementById('page-data').textContent);
+    const params = new URLSearchParams(location.search);
+    const state = {
+      q: params.get('q') ?? '',
+      sector: params.get('sector') ?? '',
+      board: params.get('board') ?? '',
+      status: params.get('status') ?? 'active',
+      key: params.get('sort') ?? 'code',
+      dir: params.get('dir') === 'desc' ? -1 : 1,
+    };
+
+    const defaultCols = data.columns.filter(([, , , vis]) => vis).map(([key]) => key);
+    let visibleCols = new Set(defaultCols);
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
+
+      if (Array.isArray(saved) && saved.length > 0) {
+        const known = new Set(data.columns.map(([key]) => key));
+        const filtered = saved.filter((key) => known.has(key));
+
+        if (filtered.length > 0) {
+          visibleCols = new Set(['code', ...filtered]);
+        }
+      }
+    } catch {}
+
+    const qInput = document.getElementById('q');
+    const sectorSelect = document.getElementById('sector');
+    const boardSelect = document.getElementById('board');
+    const statusSelect = document.getElementById('status');
+
+    qInput.value = state.q;
+    sectorSelect.value = state.sector;
+    boardSelect.value = state.board;
+    statusSelect.value = state.status;
+
+    for (const checkbox of document.querySelectorAll('#columns-pop input[data-col-key]')) {
+      checkbox.checked = visibleCols.has(checkbox.dataset.colKey);
+      checkbox.addEventListener('change', () => {
+        if (checkbox.checked) {
+          visibleCols.add(checkbox.dataset.colKey);
+        } else if (checkbox.dataset.colKey !== 'code') {
+          visibleCols.delete(checkbox.dataset.colKey);
+        }
+
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify([...visibleCols]));
+        } catch {}
+
+        render();
+      });
+    }
+
+    function syncUrl() {
+      const next = new URLSearchParams();
+
+      if (state.q) {
+        next.set('q', state.q);
+      }
+
+      if (state.sector) {
+        next.set('sector', state.sector);
+      }
+
+      if (state.board) {
+        next.set('board', state.board);
+      }
+
+      if (state.status !== 'active') {
+        next.set('status', state.status);
+      }
+
+      if (state.key !== 'code' || state.dir !== 1) {
+        next.set('sort', state.key);
+        next.set('dir', state.dir === -1 ? 'desc' : 'asc');
+      }
+
+      const query = next.toString();
+
+      history.replaceState(null, '', query ? `?${query}` : location.pathname);
+    }
+
+    const tbody = document.querySelector('#table tbody');
+    let visible = [];
+
+    function render() {
+      syncUrl();
+
+      const activeColumns = data.columns.filter(([key]) => visibleCols.has(key));
+
+      for (const th of document.querySelectorAll('#table thead th')) {
+        th.hidden = !visibleCols.has(th.dataset.key);
+        th.setAttribute('aria-sort', th.dataset.key === state.key ? (state.dir === 1 ? 'ascending' : 'descending') : 'none');
+      }
+
+      visible = sortRows(filterRows(data.stocks, state), state.key, state.dir);
+      document.getElementById('count').textContent = data.rowsShown.replace('{count}', visible.length);
+
+      tbody.replaceChildren(
+        ...visible.map((stock) => {
+          const row = document.createElement('tr');
+
+          for (const [key, , kind] of activeColumns) {
+            const cell = document.createElement('td');
+
+            if (kind !== 'text') {
+              cell.className = 'num mono';
+            }
+
+            if (key === 'code') {
+              const link = document.createElement('a');
+
+              link.className = 'mono';
+              link.href = `${data.hrefBase}${stock.code}/`;
+              link.textContent = stock.code;
+              cell.append(link);
+            } else if (key === 'status') {
+              cell.textContent = data.statusLabels[stock.status] ?? stock.status;
+            } else {
+              cell.textContent = cellText(stock[key], kind, data.locale);
+            }
+
+            if (key === 'return_1y' && typeof stock[key] === 'number') {
+              cell.classList.add(stock[key] > 0 ? 'pos' : stock[key] < 0 ? 'neg' : 'flat');
+            }
+
+            row.append(cell);
+          }
+
+          return row;
+        }),
+      );
+    }
+
+    qInput.addEventListener('input', (event) => {
+      state.q = event.target.value;
+      render();
+    });
+    sectorSelect.addEventListener('change', (event) => {
+      state.sector = event.target.value;
+      render();
+    });
+    boardSelect.addEventListener('change', (event) => {
+      state.board = event.target.value;
+      render();
+    });
+    statusSelect.addEventListener('change', (event) => {
+      state.status = event.target.value;
+      render();
+    });
+
+    for (const th of document.querySelectorAll('#table thead th')) {
+      th.querySelector('button').addEventListener('click', () => {
+        const key = th.dataset.key;
+
+        state.dir = state.key === key ? -state.dir : (['code', 'name', 'sector', 'sub_sector', 'board', 'status'].includes(key) ? 1 : -1);
+        state.key = key;
+        render();
+      });
+    }
+
+    document.getElementById('export').addEventListener('click', () => {
+      const keys = data.columns.filter(([key]) => visibleCols.has(key)).map(([key]) => key);
+      const url = URL.createObjectURL(new Blob([rowsToCsv(visible, keys)], { type: 'text/csv' }));
+      const link = document.createElement('a');
+
+      link.href = url;
+      link.download = 'stocks.csv';
+      link.click();
+      URL.revokeObjectURL(url);
+    });
+
+    render();
+  </script>
+</Base>
+
+<style>
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-3);
+    margin: var(--s-4) 0;
+  }
+
+  .filter-item {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-2);
+    font-size: var(--fs-sm);
+    color: var(--muted);
+  }
+
+  .filter-item select {
+    height: var(--control-h);
+    padding: 0 var(--s-3);
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--r-1);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: var(--fs-sm);
+  }
+
+  .count-badge {
+    margin-left: auto;
+    font-size: var(--fs-sm);
+  }
+
+  .columns-pop {
+    padding: var(--s-3);
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--r-2);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--shadow-pop);
+    min-width: 180px;
+  }
+
+  .column-opt {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+    padding: var(--s-1) 0;
+    font-size: var(--fs-sm);
+    cursor: pointer;
+  }
+
+  .sort-btn {
+    border: 0;
+    padding: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  th[aria-sort='ascending'] .sort-btn::after {
+    content: ' ▲';
+    font-size: 0.7em;
+  }
+
+  th[aria-sort='descending'] .sort-btn::after {
+    content: ' ▼';
+    font-size: 0.7em;
+  }
+
+  .table-scroll {
+    overflow-x: auto;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-1);
+    background: var(--surface);
+  }
+
+  .pos {
+    color: var(--up);
+  }
+
+  .neg {
+    color: var(--down);
+  }
+</style>

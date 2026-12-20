@@ -1,0 +1,29 @@
+# Must match the Worker name you create in the Cloudflare dashboard.
+name = "saham-id"
+main = "src/worker.js"
+compatibility_date = "2026-10-01"
+
+[[routes]]
+pattern = "saham.risanb.com"
+custom_domain = true
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "404-page"
+# The home page picks a language, stock pages/APIs may be an old code, and per-share CSVs are built from stock JSON.
+run_worker_first = [
+  "/",
+  "/saham/*",
+  "/en/saham/*",
+  "/api/stocks/*",
+  "/csv/prices/*",
+  "/csv/dividends/*",
+  "/csv/splits/*",
+  "/csv/financials/*",
+  "/csv/shareholders/*",
+  "/csv/investor-types/*",
+]
+
+# Workers Builds deploys pull requests with `wrangler preview`, which needs this block even when it is empty.
+[previews]
