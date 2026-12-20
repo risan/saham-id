@@ -1,0 +1,18 @@
+{
+  "name": "saham-id",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "scrape:idx": "node scrapers/idx.js",
+    "scrape:idx:backfill": "node scrapers/idx.js --backfill",
+    "scrape:yahoo": "node scrapers/yahoo.js",
+    "scrape:indices": "node scrapers/indices.js",
+    "scrape:financials": "node scrapers/financials.js",
+    "scrape:shareholders": "node scrapers/shareholders.js",
+    "test": "node --test scrapers/*.test.js scripts/*.test.js",
+    "dev": "astro dev",
+    "build": "astro build && node scripts/check-dist.js",
+    "preview": "wrangler dev"
+  }
+}
