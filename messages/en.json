@@ -152,7 +152,7 @@
   "api_list": "All stocks with latest price, adjusted close, 1-year return, and key valuation ratios.",
   "api_stock": "One stock with full merged price history (Yahoo + IDX), dividends, splits, financial reports, ratios, and ownership.",
   "api_indices": "All IDX market indices with date range, latest close, and 1-year return.",
-  "api_index": "Full daily closing levels ({ date, value }, oldest first) for one index such as ihsg, lq45, or idx30.",
+  "api_index": "Full daily closing levels with date and value, oldest first, for one index such as IHSG, LQ45, or IDX30.",
   "api_csv": "Summary table of all stocks as CSV.",
   "api_prices_csv": "Daily price history CSV for one stock (served dynamically from the stock JSON).",
   "api_dividends_csv": "Dividend history for one stock as CSV.",

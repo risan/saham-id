@@ -152,7 +152,7 @@
   "api_list": "Semua saham dengan harga terakhir, harga disesuaikan, return 1 tahun, dan rasio valuasi utama.",
   "api_stock": "Satu saham lengkap dengan riwayat harga gabungan (Yahoo + BEI), dividen, split, laporan keuangan, rasio, dan kepemilikan.",
   "api_indices": "Semua indeks BEI dengan rentang tanggal, level terakhir, dan return 1 tahun.",
-  "api_index": "Level penutupan harian ({ date, value }, terlama lebih dulu) untuk satu indeks seperti ihsg, lq45, atau idx30.",
+  "api_index": "Level penutupan harian dengan tanggal dan nilai, dari yang terlama ke terbaru, untuk satu indeks seperti IHSG, LQ45, atau IDX30.",
   "api_csv": "Ringkasan semua saham dalam CSV.",
   "api_prices_csv": "Riwayat harga harian CSV untuk satu saham (dibuat dinamis dari JSON saham).",
   "api_dividends_csv": "Riwayat dividen satu saham dalam CSV.",

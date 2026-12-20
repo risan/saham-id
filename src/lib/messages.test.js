@@ -34,3 +34,22 @@ test('every used message key exists', () => {
 
   assert.deepEqual([...new Set(used)].filter((key) => !known.has(key)), []);
 });
+
+test('index API documentation uses literal column labels without interpolation placeholders', () => {
+  const expectedLabels = {
+    id: ['tanggal', 'nilai'],
+    en: ['date', 'value'],
+  };
+
+  for (const locale of ['id', 'en']) {
+    const messages = JSON.parse(readFileSync(`messages/${locale}.json`, 'utf8'));
+    const text = messages.api_index;
+
+    assert.doesNotMatch(text, /\{[^{}]*\}/, `${locale} api_index must not contain interpolation placeholders`);
+    assert.doesNotMatch(text, /\bundefined\b/i, `${locale} api_index must not render undefined`);
+
+    for (const label of expectedLabels[locale]) {
+      assert.ok(text.toLowerCase().includes(label), `${locale} api_index should include ${label}`);
+    }
+  }
+});
