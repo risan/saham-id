@@ -8,6 +8,11 @@ const num = (value) => {
   return Number.isFinite(parsed) ? parsed : null;
 };
 
+const round = (value, digits) => (Number.isFinite(value) ? Number(value.toFixed(digits)) : null);
+
+// Allow weighted-average share counts to differ from current shares without hiding clear unit errors.
+const EPS_PER_SHARE_TOLERANCE = 10;
+
 const yearOf = (periodEnd) => (periodEnd ? Number(periodEnd.slice(0, 4)) : null);
 
 function findPeriod(reports, year, period) {
@@ -36,7 +41,7 @@ function computeTtm(reports, field) {
 
   if (prevFy && prevSameQ && (prevFy.currency || 'IDR') === currency && (prevSameQ.currency || 'IDR') === currency) {
     return {
-      value: Number((latest[field] + prevFy[field] - prevSameQ[field]).toFixed(4)),
+      value: round(latest[field] + prevFy[field] - prevSameQ[field], 4),
       period_end: latest.period_end,
       currency,
     };
@@ -50,6 +55,26 @@ function computeTtm(reports, field) {
   }
 
   return { value: null, period_end: null, currency };
+}
+
+function epsMatchesProfitPerShare(eps, profitPerShare) {
+  if (profitPerShare === null) {
+    return true;
+  }
+
+  if (eps === 0 || profitPerShare === 0) {
+    return eps === profitPerShare;
+  }
+
+  if (Math.sign(eps) !== Math.sign(profitPerShare)) {
+    return false;
+  }
+
+  const multiple = Math.abs(eps / profitPerShare);
+
+  return Number.isFinite(multiple)
+    && multiple >= 1 / EPS_PER_SHARE_TOLERANCE
+    && multiple <= EPS_PER_SHARE_TOLERANCE;
 }
 
 export function computeRatios({ financials = [], close = null, listedShares = null }) {
@@ -88,29 +113,42 @@ export function computeRatios({ financials = [], close = null, listedShares = nu
   const latestBalance = [...normalized].reverse().find((row) => row.total_equity !== null);
   const currency = latestBalance?.currency ?? profitTtm.currency ?? epsTtmRaw.currency ?? 'IDR';
   const shares = num(listedShares);
+  const netProfitTtm = profitTtm.currency === currency ? profitTtm.value : null;
+  const profitPerShare = netProfitTtm !== null && shares !== null && shares > 0
+    ? netProfitTtm / shares
+    : null;
+  const hasReportedEps = epsTtmRaw.value !== null;
+  const reportedEpsMatchesProfit = profitTtm.value === null
+    || (epsTtmRaw.period_end === profitTtm.period_end && epsTtmRaw.currency === profitTtm.currency);
+  const reportedEpsIsConsistent = epsMatchesProfitPerShare(epsTtmRaw.value, profitPerShare);
 
-  const epsTtm = epsTtmRaw.value !== null
-    ? epsTtmRaw.value
-    : (profitTtm.value !== null && shares > 0 ? Number((profitTtm.value / shares).toFixed(4)) : null);
+  let epsTtm = null;
+
+  if (hasReportedEps && epsTtmRaw.currency === currency && reportedEpsMatchesProfit && reportedEpsIsConsistent) {
+    epsTtm = epsTtmRaw.value;
+  } else if (!hasReportedEps && netProfitTtm !== null && shares !== null && shares > 0) {
+    epsTtm = round(netProfitTtm / shares, 4);
+  }
 
   const equity = latestBalance?.total_equity ?? null;
-  const bvps = equity !== null && shares > 0 ? Number((equity / shares).toFixed(4)) : null;
+  const bvps = equity !== null && shares !== null && shares > 0 ? round(equity / shares, 4) : null;
 
   // ROE compares two flow/stock figures in the same reporting currency regardless of IDR share price.
-  const roe = profitTtm.value !== null && equity > 0 && profitTtm.currency === currency
-    ? Number((profitTtm.value / equity).toFixed(6))
+  const roe = netProfitTtm !== null && equity > 0
+    ? round(netProfitTtm / equity, 6)
     : null;
 
   // P/E and P/B compare an IDR share price against per-share fundamentals, so only compute for IDR reports.
-  const canPriceRatio = currency === 'IDR' && close !== null && close > 0;
-  const peRatio = canPriceRatio && epsTtm > 0 ? Number((close / epsTtm).toFixed(4)) : null;
-  const pbRatio = canPriceRatio && bvps > 0 ? Number((close / bvps).toFixed(4)) : null;
+  const price = num(close);
+  const canPriceRatio = currency === 'IDR' && price !== null && price > 0;
+  const peRatio = canPriceRatio && netProfitTtm > 0 && epsTtm > 0 ? round(price / epsTtm, 4) : null;
+  const pbRatio = canPriceRatio && bvps > 0 ? round(price / bvps, 4) : null;
 
   return {
     period_end: profitTtm.period_end ?? latestBalance?.period_end ?? null,
     currency,
     eps_ttm: epsTtm,
-    net_profit_ttm: profitTtm.value,
+    net_profit_ttm: netProfitTtm,
     bvps,
     pe_ratio: peRatio,
     pb_ratio: pbRatio,
