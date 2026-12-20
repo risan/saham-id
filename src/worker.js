@@ -8,6 +8,7 @@ const STOCK_PATH = /^\/(en\/)?saham\/([A-Za-z0-9_-]+)\/?$/;
 const API_PATH = /^\/api\/stocks\/([A-Za-z0-9_-]+)\.json$/;
 const CSV_PATH = /^\/csv\/(prices|dividends|splits|financials|shareholders|investor-types)\/([A-Za-z0-9_-]+)\.csv$/;
 const CRAWLER_USER_AGENT = /bot|crawl|spider|slurp|preview|facebookexternalhit|lighthouse/i;
+const CORS_METHODS = 'GET, HEAD, OPTIONS';
 const CSV_DATASETS = {
   prices: {
     field: 'history',
@@ -56,6 +57,10 @@ function prefersEnglish(request) {
   return Boolean(country) && country !== 'ID';
 }
 
+function isCorsPath(pathname) {
+  return pathname.startsWith('/api/') || pathname.startsWith('/csv/') || pathname === '/stock-codes.json';
+}
+
 async function serveHome(request, env) {
   const userAgent = request.headers.get('User-Agent') ?? '';
 
@@ -84,15 +89,38 @@ async function currentCode(env, request, code) {
   return (await response.json())[code.toUpperCase()] ?? null;
 }
 
-function withCors(response) {
+function withCors(response, method = 'GET') {
   const headers = new Headers(response.headers);
 
   headers.set('Access-Control-Allow-Origin', '*');
 
-  return new Response(response.body, {
+  return new Response(method === 'HEAD' ? null : response.body, {
     status: response.status,
     statusText: response.statusText,
     headers,
+  });
+}
+
+function preflightResponse(request) {
+  return new Response(null, {
+    status: 204,
+    headers: {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': CORS_METHODS,
+      'Access-Control-Allow-Headers': request.headers.get('Access-Control-Request-Headers') || '*',
+      'Access-Control-Max-Age': '600',
+      Vary: 'Access-Control-Request-Headers',
+    },
+  });
+}
+
+function methodNotAllowed() {
+  return new Response(null, {
+    status: 405,
+    headers: {
+      Allow: CORS_METHODS,
+      'Access-Control-Allow-Origin': '*',
+    },
   });
 }
 
@@ -114,7 +142,7 @@ async function redirectOldCode(request, env, url, code, target) {
     return redirectTo(`${target(current)}${url.search}`);
   }
 
-  return withCors(await env.ASSETS.fetch(request));
+  return withCors(await env.ASSETS.fetch(request), request.method);
 }
 
 function csvCell(value) {
@@ -136,8 +164,8 @@ function toCsv(rows, columns) {
   return `${lines.join('\n')}\n`;
 }
 
-function csvResponse(rows, columns) {
-  return new Response(toCsv(rows, columns), {
+function csvResponse(rows, columns, method = 'GET') {
+  return new Response(method === 'HEAD' ? null : toCsv(rows, columns), {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
       'Access-Control-Allow-Origin': '*',
@@ -158,11 +186,15 @@ async function serveStockCsv(request, env, url, datasetName, code) {
   const asset = await env.ASSETS.fetch(new URL(`/api/stocks/${resolvedCode}.json`, request.url));
 
   if (asset.status === 404) {
-    return withCors(new Response('Not found', { status: 404 }));
+    return withCors(new Response('Not found', { status: 404 }), request.method);
   }
 
   if (!asset.ok) {
-    return withCors(asset);
+    return withCors(asset, request.method);
+  }
+
+  if (request.method === 'HEAD') {
+    return csvResponse([], CSV_DATASETS[datasetName].columns, 'HEAD');
   }
 
   const stock = await asset.json();
@@ -174,6 +206,15 @@ async function serveStockCsv(request, env, url, datasetName, code) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const corsPath = isCorsPath(url.pathname);
+
+    if (corsPath && request.method === 'OPTIONS') {
+      return preflightResponse(request);
+    }
+
+    if (corsPath && request.method !== 'GET' && request.method !== 'HEAD') {
+      return methodNotAllowed();
+    }
 
     if (url.pathname === '/') {
       return serveHome(request, env);
@@ -197,6 +238,8 @@ export default {
       return serveStockCsv(request, env, url, csv[1], csv[2]);
     }
 
-    return env.ASSETS.fetch(request);
+    const response = await env.ASSETS.fetch(request);
+
+    return corsPath ? withCors(response, request.method) : response;
   },
 };

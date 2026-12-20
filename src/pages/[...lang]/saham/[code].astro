@@ -61,6 +61,10 @@ const RANGES = [
 const hasCorporateActions = stock.splits.length > 0 || stock.dividends.length > 0;
 const latestOwnership = stock.investor_types.at(-1) ?? null;
 const ownershipGrandTotal = latestOwnership ? latestOwnership.local_total + latestOwnership.foreign_total : 0;
+const aggregateHolderLabels = new Set(['masyarakat non warkat', 'masyarakat warkat', 'public', 'treasury stock']);
+const hasOnlyAggregateHolders = stock.shareholders.length > 0 && stock.shareholders.every((row) =>
+  aggregateHolderLabels.has(row.holder.trim().toLocaleLowerCase('id-ID')),
+);
 
 const INVESTOR_CATEGORIES = [
   ['is', m.inv_is()],
@@ -78,6 +82,7 @@ const pct = (value) => (ownershipGrandTotal > 0 ? formatPercent(value / ownershi
 const websiteHref = stock.website
   ? (stock.website.startsWith('http') ? stock.website : `https://${stock.website}`)
   : null;
+const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/Berita-Investor/2026/20261027-9m26-corporate-presentation.pdf#page=32';
 ---
 
 <Base title={m.stock_title({ code: stock.code, name: stock.name })} section="stocks">
@@ -270,11 +275,16 @@ const websiteHref = stock.website
               </tbody>
             </table>
           </div>
+          {stock.shareholders.length === 0 && (
+            <p class="muted small">{m.stock_named_disclosure_unavailable()}</p>
+          )}
         </div>
       )}
       {stock.shareholders.length > 0 && (
         <div>
-          <h3>{m.stock_holders_note()}</h3>
+          <h3>{m.stock_holders_title()}</h3>
+          <p class="muted small">{m.stock_holders_note()}</p>
+          {hasOnlyAggregateHolders && <p class="muted small">{m.stock_named_disclosure_unavailable()}</p>}
           <div class="table-scroll">
             <table class="tbl">
               <thead>
@@ -283,6 +293,7 @@ const websiteHref = stock.website
                   <th>{m.col_holder()}</th>
                   <th class="num">{m.col_shares()}</th>
                   <th class="num">{m.col_percentage()}</th>
+                  <th>{m.col_source()}</th>
                 </tr>
               </thead>
               <tbody>
@@ -292,6 +303,11 @@ const websiteHref = stock.website
                     <td>{row.holder}</td>
                     <td class="num mono">{formatCompact(row.shares, locale)}</td>
                     <td class="num mono">{row.percentage !== null ? formatNumber(row.percentage, locale, 3) : '-'}%</td>
+                    <td>
+                      {row.source === 'BCA 9M26' ? (
+                        <a href={BCA_9M26_REPORT_URL}>{row.source}</a>
+                      ) : row.source}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -463,6 +479,10 @@ const websiteHref = stock.website
   .figures dd {
     margin: var(--s-1) 0 0;
     font-weight: var(--fw-strong);
+  }
+
+  .figures dd a {
+    overflow-wrap: anywhere;
   }
 
   .chart-card {

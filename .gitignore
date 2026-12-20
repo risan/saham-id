@@ -2,5 +2,7 @@ node_modules/
 dist/
 .astro/
 .wrangler/
+.cloudflare/
+.claude/worktrees/
 src/paraglide/
 *.tmp

@@ -1,6 +1,6 @@
 # Saham ID
 
-Stock data, a static API, and a web explorer for shares listed on the Indonesia Stock Exchange (IDX), built with Astro. The source tree includes a Cloudflare Worker intended for `saham.risanb.com`; deployment requires the dashboard setup below.
+Stock data, a static API, and a web explorer for shares listed on the Indonesia Stock Exchange (IDX), built with Astro. The production site is live at [saham.risanb.com](https://saham.risanb.com). The current changes add cross-origin access for JSON API and CSV routes and support for alternate IDX financial filing layouts.
 
 ## Table of Contents
 
@@ -16,7 +16,7 @@ Stock data, a static API, and a web explorer for shares listed on the Indonesia 
 
 Committed CSV and JSON snapshots are stored under `data/`. Start with `data/idx/stocks.csv` for the share registry. Provider terms govern access and reuse of each source's data.
 
-The API and ZIP routes described below are part of the site source. They are available at the target domain only after its Cloudflare Worker has been configured and deployed.
+The live site serves the API and ZIP routes described below.
 
 ## What's Included
 
@@ -29,12 +29,14 @@ The API and ZIP routes described below are part of the site source. They are ava
 | `data/corporate-actions/` | Cash dividends (`dividends/<CODE>.csv`) and stock splits (`splits/<CODE>.csv`) from IDX and Yahoo Finance | Daily or weekly when authorized source fetching is enabled |
 | `data/indices/` | Daily closing levels for IDX indices (`ihsg`, `lq45`, `idx30`, sector and ESG indices), with metadata in `indices.json` | Daily when authorized source fetching is enabled |
 | `data/financials/<CODE>.csv` | Quarterly (YTD cumulative) and annual financial report figures parsed from IDX filings (revenue, net profit, assets, liabilities, equity, EPS) | Saturdays when authorized source fetching is enabled |
-| `data/shareholders/<CODE>.csv` | IDX company-profile ownership rows. The saved profile data is mostly an aggregate public-float entry; the sampled large-cap profiles do not provide named major holders. IDX provides no publication date for this response, so the CSV date is the fetch date. | Sundays and the 1st–10th of each month when authorized source fetching is enabled |
+| `data/shareholders/<CODE>.csv` | IDX company-profile ownership rows. The sampled large-cap profiles provide aggregate public-float rows rather than named major holders. IDX provides no publication date, so the CSV date is the fetch date. | Sundays and the 1st–10th of each month when authorized source fetching is enabled |
 | `data/shareholders/investor-types/<CODE>.csv` | Monthly KSEI scripless share counts by local and foreign investor type; these are aggregate categories, not named holders | Sundays and the 1st–10th of each month when authorized source fetching is enabled |
+
+The [BBCA shareholder CSV](data/shareholders/BBCA.csv) also contains a separate BCA issuer snapshot dated `2026-09-30` from the [BCA 9M26 corporate presentation](https://www.bca.co.id/-/media/Feature/Report/File/Berita-Investor/2026/20261027-9m26-corporate-presentation.pdf), published `2026-10-27`. Its stored source label is `BCA 9M26`. The IDX public-float row in the same CSV uses its fetch date because the IDX profile response has no publication date. This BCA snapshot applies to BBCA only and does not establish named-holder coverage for other shares.
 
 ## API Reference
 
-The site source defines these routes for a deployment at `saham.risanb.com`:
+The live site serves these routes at `saham.risanb.com`:
 
 | Endpoint | Description |
 |---|---|
@@ -54,25 +56,26 @@ The site source defines these routes for a deployment at `saham.risanb.com`:
 
 **Conventions:** returns and ratios are decimals (`0.05` = 5%), dates are ISO `YYYY-MM-DD`, missing values are `null` or `[]`, and keys use `snake_case`.
 
+Routes under `/api/`, `/csv/`, and `/stock-codes.json` support `GET`, `HEAD`, and `OPTIONS`. All responses, including errors, include `Access-Control-Allow-Origin: *`. Preflights declare the supported methods and requested headers. `HEAD` responses have no body.
+
 ## Run Locally
 
-Requires **Node.js 22+** (`.node-version` pins Node 24 for CI and deployment). Scrapers use Node's built-in `fetch` and file APIs without extra scraper dependencies.
+Supported Node releases match `package.json`: `^22.23.0`, `^24.22.0`, or `^26.12.0`. CI uses Node `24.22.0` from `.node-version`. Scrapers use Node's built-in `fetch` and file APIs without extra scraper dependencies.
 
 ```bash
 npm ci
 npm run dev      # Local dev server at http://localhost:4321
 npm run build    # Build the static site and run Cloudflare limit checks
-npm run preview  # Preview dist/ locally with Cloudflare Wrangler
 npm test         # Compile i18n messages and run all unit tests
 ```
 
 ## Updating the Data
 
-GitHub Actions ([`.github/workflows/scrape.yml`](.github/workflows/scrape.yml)) is scheduled daily at **22:17 UTC (05:17 WIB)**. The scrape job stays skipped unless the repository variable `DATA_FETCH_ENABLED` is exactly `true`. To enable it for authorized runs, add the variable under **GitHub repository Settings → Secrets and variables → Actions → Variables**. This single flag enables the scheduled source set, so leave it unset unless access and publication rights are confirmed for every source it can run. The flag itself grants no permission.
+GitHub Actions ([`.github/workflows/scrape.yml`](.github/workflows/scrape.yml)) is enabled on a daily schedule at **22:17 UTC (05:17 WIB)**. The repository variable `DATA_FETCH_ENABLED` is set to `true`. Runner connectivity and a manual IDX run have passed. Set the variable to `false` to pause the scheduled scraper.
 
-When the gate is enabled, `scripts/decide-sources.sh` selects sources by schedule: IDX prices, indices, and Yahoo history daily; financial reports on Saturdays; and shareholder/KSEI sources on Sundays and from the 1st through the 10th of each month. Successful data changes are committed by the workflow.
+`scripts/decide-sources.sh` selects sources by schedule. IDX prices, indices, and Yahoo history run daily. Financial reports run on Saturdays. Shareholder and KSEI sources run on Sundays and from the 1st through the 10th of each month. Successful data changes are committed by the workflow.
 
-If the `idx-runner-connectivity` check shows that GitHub's runner cannot reach IDX, schedule `scripts/home-fetch.sh` on the authorized home box with `DATA_FETCH_ENABLED=true`. It fetches IDX prices and indices, saves pending catch-up state until each chunk is written, and stages only IDX data and that state. The script exits if unrelated changes are already staged or its data paths are dirty.
+The `scripts/home-fetch.sh` fallback remains available if the hosted runner cannot reach IDX. Schedule it on an authorized home machine with `DATA_FETCH_ENABLED=true`. It fetches IDX prices and indices, saves pending catch-up state until each chunk is written, and stages only IDX data and that state. The script exits if unrelated changes are already staged or its data paths are dirty.
 
 The `npm run scrape:*` commands below make provider requests directly. The GitHub Actions variable does not gate local commands; use them only where the source permits the access method and the intended data use.
 
@@ -91,13 +94,18 @@ When IDX confirms a code change, update the old row's `current_code` in `data/st
 
 ## Deployment
 
-Cloudflare account setup is required before the target domain or routes are available. In the Cloudflare dashboard:
+The production site is live at `https://saham.risanb.com`. `npm run cf:package` builds `dist/` once, then prepares the versioned prebuilt artifact at `.cloudflare/output/v1`. It rejects an unexpected Worker target or ambiguous custom domain and keeps account IDs out of the artifact.
 
-1. Create a Worker named `saham-id`, matching [`wrangler.toml`](wrangler.toml).
-2. Configure Workers Builds to connect the repository, deploy the `main` branch, run `npm run build`, and deploy with `npx wrangler deploy`.
-3. Add `saham.risanb.com` as the Worker custom domain and complete the DNS setup in Cloudflare.
+For a local dry run, the project script checks the `risan` profile, resolves the active zone that owns the Worker domain, and scopes the command to that zone's account. It does not require a hard-coded account ID. Keep `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ZONE_ID` unset.
 
-After setup, pushes to `main` can trigger a Workers Builds deployment. The data-fetch workflow is separate and only runs when `DATA_FETCH_ENABLED=true`.
+```bash
+npm run cf:package
+npm run cf:dry-run
+```
+
+To deploy that prepared artifact manually, use the same local checks and run `npm run cf:deploy:local`. The local dry-run and deploy scripts use the project-pinned `cf` CLI with `--profile risan`. Do not store the profile credentials or an account ID in the repository.
+
+To connect Workers Builds, open the Cloudflare dashboard and select the `saham-id` Worker. Go to **Settings → Builds → Connect**, choose GitHub, and authorize access to `risan/saham-id`. Set the production branch to `main`, the build command to `npm run cf:package`, and the deploy command to `npm run cf:deploy:ci`. Run both commands in the same checkout so the deploy wrapper can verify the prepared output. Configure `CLOUDFLARE_ACCOUNT_ID` in the Workers Builds environment for the account that owns the active production zone; keep `CLOUDFLARE_ZONE_ID` unset. The managed token must include Zone Read permission for the ownership preflight. The wrapper requires `WORKERS_CI=1` and `WORKERS_CI_BRANCH=main`, then verifies that the configured account owns the active zone for `saham.risanb.com` before deploying Worker `saham-id` through the project-pinned `./node_modules/.bin/cf deploy --prebuilt --provision=false`. Cloudflare supplies the managed build token. The deploy command uses no personal profile. GitHub Actions CI runs `npm run cf:package` to build and validate the same output without deploying.
 
 `scripts/check-dist.js` fails a build when `dist/` crosses its configured limits: more than 19,000 files, a file larger than 24 MiB, more than 2,000 `_redirects` lines, or missing `404.html` / `en/404.html`.
 

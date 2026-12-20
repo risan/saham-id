@@ -67,10 +67,10 @@ export const parseDividends = (text) => {
   return [...byDate.values()].sort((a, b) => a[0].localeCompare(b[0]));
 };
 
-// A snapshot date in the new rows replaces every stored row of that date; other dates stay.
+// A new source/date pair replaces only the matching stored pair; other sources and dates stay.
 export const mergeSnapshots = (storedRows, newRows) => {
-  const newDates = new Set(newRows.map((row) => row[0]));
-  const kept = storedRows.filter((row) => !newDates.has(row[0]));
+  const newSnapshots = new Set(newRows.map((row) => `${row[0]}:${row[4]}`));
+  const kept = storedRows.filter((row) => !newSnapshots.has(`${row[0]}:${row[4]}`));
 
   return [...kept, ...newRows].sort((a, b) => a[0].localeCompare(b[0]));
 };

@@ -60,12 +60,69 @@ test('parseReport reads the IDX insurance premium revenue concept', () => {
     name: 'insurer.html',
     text: `
       <ix:nonFraction name="idx-dei:CurrentPeriodEndDate" contextRef="CurrentYearInstant">March 31, 2025</ix:nonFraction>
+      <ix:nonNumeric name="idx-dei:DescriptionOfPresentationCurrency">Rupiah / IDR</ix:nonNumeric>
       <ix:nonFraction name="idx-cor:RevenueFromInsurancePremiums" contextRef="CurrentYearDuration" unitRef="IDR" scale="6">12,345</ix:nonFraction>
       <ix:nonFraction name="idx-cor:Assets" contextRef="CurrentYearInstant" unitRef="IDR" scale="6">1,000,000</ix:nonFraction>
     `,
   }]);
 
   assert.equal(report.revenue, '12345000000');
+});
+
+test('parseReport reads current facts with versioned IDX taxonomy prefixes', () => {
+  const prefix = 'idx-cor-2025-01-01-m';
+  const deiPrefix = 'idx-dei-2025-01-01-m';
+  const report = parseReport([{
+    name: 'versioned-taxonomy.html',
+    text: `
+      <ix:nonFraction name="${deiPrefix}:CurrentPeriodEndDate" contextRef="CurrentYearInstant">September 30, 2026</ix:nonFraction>
+      <ix:nonFraction name="${deiPrefix}:DescriptionOfPresentationCurrency" contextRef="CurrentYearInstant">Dollar Amerika / USD</ix:nonFraction>
+      <ix:nonFraction name="${prefix}:Assets" contextRef="CurrentYearInstant" unitRef="USD" scale="6">1,200</ix:nonFraction>
+      <ix:nonFraction name="${prefix}:Liabilities" contextRef="CurrentYearInstant" unitRef="USD" scale="6">700</ix:nonFraction>
+      <ix:nonFraction name="${prefix}:Equity" contextRef="CurrentYearInstant" unitRef="USD" scale="6">500</ix:nonFraction>
+      <ix:nonFraction name="${prefix}:SalesAndRevenue" contextRef="CurrentYearDuration" unitRef="USD" scale="6">300</ix:nonFraction>
+      <ix:nonFraction name="${prefix}:ProfitLoss" contextRef="CurrentYearDuration" unitRef="USD" scale="6">50</ix:nonFraction>
+      <ix:nonFraction name="${prefix}:BasicEarningsLossPerShare" contextRef="CurrentYearDuration" unitRef="USDPerShares" scale="0">12.5</ix:nonFraction>
+    `,
+  }]);
+
+  assert.deepEqual(report, {
+    periodEnd: '2026-09-30',
+    currency: 'USD',
+    revenue: '300000000',
+    netProfit: '50000000',
+    totalAssets: '1200000000',
+    totalLiabilities: '700000000',
+    totalEquity: '500000000',
+    eps: '12.5',
+  });
+});
+
+test('parseReport reads fact values from an XBRL instance ZIP', () => {
+  const report = parseReport([{
+    name: 'instance.xbrl',
+    text: `
+      <idx-dei:CurrentPeriodEndDate contextRef="CurrentYearInstant">March 31, 2026</idx-dei:CurrentPeriodEndDate>
+      <idx-dei:DescriptionOfPresentationCurrency contextRef="CurrentYearInstant">Dollar Amerika / USD</idx-dei:DescriptionOfPresentationCurrency>
+      <idx-cor:Assets contextRef="CurrentYearInstant" unitRef="USD" decimals="0">1200000</idx-cor:Assets>
+      <idx-cor:Liabilities contextRef="CurrentYearInstant" unitRef="USD" decimals="0">700000</idx-cor:Liabilities>
+      <idx-cor:Equity contextRef="CurrentYearInstant" unitRef="USD" decimals="0">500000</idx-cor:Equity>
+      <idx-cor:SalesAndRevenue contextRef="CurrentYearDuration" unitRef="USD" decimals="0">300000</idx-cor:SalesAndRevenue>
+      <idx-cor:ProfitLoss contextRef="CurrentYearDuration" unitRef="USD" decimals="0">50000</idx-cor:ProfitLoss>
+      <idx-cor:BasicEarningsLossPerShare contextRef="CurrentYearDuration" unitRef="USDPerShares" decimals="2">12.5</idx-cor:BasicEarningsLossPerShare>
+    `,
+  }]);
+
+  assert.deepEqual(report, {
+    periodEnd: '2026-03-31',
+    currency: 'USD',
+    revenue: '300000',
+    netProfit: '50000',
+    totalAssets: '1200000',
+    totalLiabilities: '700000',
+    totalEquity: '500000',
+    eps: '12.5',
+  });
 });
 
 test('parseReport rescales EPS emitted with scale="0" in scaled millions/billions statements', () => {
@@ -84,6 +141,7 @@ test('parseReport rescales EPS emitted with scale="0" in scaled millions/billion
   assert.equal(tlkm.eps, '179.83');
 
   const bbriHtml = `
+    <ix:nonNumeric name="idx-dei:DescriptionOfPresentationCurrency">IDR</ix:nonNumeric>
     <ix:nonFraction name="idx-cor:Assets" contextRef="CurrentYearInstant" unitRef="IDR" scale="6">2,123,446,818</ix:nonFraction>
     <ix:nonFraction name="idx-cor:BasicEarningsLossPerShareFromContinuingOperations" contextRef="CurrentYearDuration" unitRef="IDRPerShares" scale="0">0.000271</ix:nonFraction>
   `;
@@ -108,7 +166,53 @@ test('pickAttachments finds the XBRL zip and a document', async () => {
   const { zip, document } = pickAttachments(list.Results[0]);
 
   assert.equal(zip.File_Name, 'inlineXBRL.zip');
-  assert.equal(document.File_Type, '.pdf');
+  assert.equal(document.File_Name, 'FinancialStatement-2025-Tahunan-BBCA.xlsx');
+});
+
+test('pickAttachments prefers a financial statement over a cover letter or checklist', () => {
+  const { document } = pickAttachments({
+    Attachments: [
+      { File_Name: 'Cover Letter.pdf', File_Type: '.pdf', File_Path: '/cover.pdf' },
+      { File_Name: 'Checklist.pdf', File_Type: '.pdf', File_Path: '/checklist.pdf' },
+      { File_Name: 'FinancialStatement-2026-I-BUMI.pdf', File_Type: '.pdf', File_Path: '/financials.pdf' },
+    ],
+  });
+
+  assert.equal(document.File_Name, 'FinancialStatement-2026-I-BUMI.pdf');
+});
+
+test('rowsFromList falls back to the instance ZIP when the inline ZIP is invalid', async () => {
+  const list = {
+    Results: [{
+      KodeEmiten: 'MBMA',
+      File_Modified: '2025-06-30T00:00:00',
+      Attachments: [
+        { File_Name: 'inlineXBRL.zip', File_Path: '/inline.zip' },
+        { File_Name: 'instance.zip', File_Path: '/instance.zip' },
+      ],
+    }],
+  };
+  const calls = [];
+  const rows = await rowsFromList(list, '2025', 'Q1', async (url) => {
+    calls.push(url);
+
+    if (url.endsWith('/inline.zip')) {
+      return Buffer.from('not a zip');
+    }
+
+    return storedZip('instance.xbrl', `
+      <idx-dei:DescriptionOfPresentationCurrency contextRef="CurrentYearInstant">USD</idx-dei:DescriptionOfPresentationCurrency>
+      <idx-cor:Assets contextRef="CurrentYearInstant" unitRef="USD">1200000</idx-cor:Assets>
+      <idx-cor:SalesAndRevenue contextRef="CurrentYearDuration" unitRef="USD">300000</idx-cor:SalesAndRevenue>
+    `);
+  });
+
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0][2], 'USD');
+  assert.equal(rows[0][3], '300000');
+  assert.equal(rows[0][5], '1200000');
+  assert.match(rows[0][10], /instance\.zip$/);
+  assert.equal(calls.length, 2);
 });
 
 test('rowsFromList leaves a changed report retryable when its XBRL zip cannot be read', async () => {
@@ -288,5 +392,44 @@ test('scrapeCodesExplicit counts saved reports from both concurrent workers', as
     assert.equal((await readCsvRows(path.join(outDir, 'BBRI.csv'))).length, 1);
   } finally {
     await fs.rm(outDir, { recursive: true, force: true });
+  }
+});
+
+for (const currency of ['', 'Unknown currency']) {
+  test(`parseReport leaves figures empty without authoritative currency: ${currency || 'missing'}`, () => {
+    const report = parseReport([{ name: 'instance.xbrl', text: `
+      <idx-dei:DescriptionOfPresentationCurrency>${currency}</idx-dei:DescriptionOfPresentationCurrency>
+      <idx-cor:Assets contextRef="CurrentYearInstant" unitRef="USD">1200000</idx-cor:Assets>
+      <idx-cor:SalesAndRevenue contextRef="CurrentYearDuration" unitRef="USD">300000</idx-cor:SalesAndRevenue>
+    ` }]);
+
+    assert.equal(report.currency, '');
+    for (const key of ['revenue', 'netProfit', 'totalAssets', 'totalLiabilities', 'totalEquity', 'eps']) {
+      assert.equal(report[key], '');
+    }
+  });
+}
+
+test('rowsFromList records a missing-currency gap and preserves prior verified figures', async () => {
+  const list = { Results: [{ KodeEmiten: 'BBCA', File_Modified: '2026-02-20', Attachments: [
+    { File_Name: 'instance.zip', File_Path: '/instance.zip' },
+  ] }] };
+  const stored = [['2025-12-31', 'FY', 'USD', '100', '50', '500', '200', '300', '10', '2026-01-27', 'https://example.test/old.zip']];
+  const warnings = [];
+  const previousWarn = console.warn;
+  console.warn = (message) => warnings.push(message);
+
+  try {
+    const rows = await rowsFromList(list, 2025, 'FY', async () => storedZip('instance.xbrl',
+      '<idx-cor:Assets contextRef="CurrentYearInstant" unitRef="USD">1200000</idx-cor:Assets>'),
+    { storedByCode: new Map([['BBCA', stored]]) });
+
+    assert.deepEqual(rows, []);
+    assert.match(warnings.join(' '), /no verified presentation currency/);
+    assert.match(warnings.join(' '), /prior stored figures retained/);
+    assert.equal(stored[0][2], 'USD');
+    assert.equal(stored[0][5], '500');
+  } finally {
+    console.warn = previousWarn;
   }
 });

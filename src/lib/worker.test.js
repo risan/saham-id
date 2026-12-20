@@ -3,43 +3,6 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import worker from '../worker.js';
 
-const env = {
-  ASSETS: {
-    async fetch(request) {
-      const { pathname } = new URL(request.url ?? request);
-
-      if (pathname === '/stock-codes.json') {
-        return Response.json({ OLDX: 'NEWX', BBCA: 'BBCA' });
-      }
-
-      if (pathname === '/saham/OLDX/' || pathname === '/api/stocks/OLDX.json') {
-        return new Response('stale old-code asset');
-      }
-
-      if (pathname === '/api/stocks/BBCA.json') {
-        return Response.json(stockFixture);
-      }
-
-      return new Response('missing', { status: 404 });
-    },
-  },
-};
-
-for (const [from, to] of [
-  ['/saham/OLDX/', '/saham/NEWX/'],
-  ['/en/saham/OLDX/', '/en/saham/NEWX/'],
-  ['/api/stocks/OLDX.json', '/api/stocks/NEWX.json'],
-  ['/csv/prices/OLDX.csv', '/csv/prices/NEWX.csv'],
-]) {
-  test(`${from} redirects with 301`, async () => {
-    const response = await worker.fetch(new Request(`https://saham.risanb.com${from}`), env);
-
-    assert.equal(response.status, 301);
-    assert.equal(response.headers.get('Location'), to);
-    assert.equal(response.headers.get('Access-Control-Allow-Origin'), '*');
-  });
-}
-
 const stockFixture = {
   code: 'BBCA',
   history: [
@@ -61,6 +24,164 @@ const stockFixture = {
   }],
 };
 
+function assetResponse(request, body, contentType) {
+  return new Response(request.method === 'HEAD' ? null : body, {
+    headers: { 'Content-Type': contentType },
+  });
+}
+
+const env = {
+  ASSETS: {
+    async fetch(request) {
+      const { pathname } = new URL(request.url ?? request);
+
+      if (pathname === '/stock-codes.json') {
+        return assetResponse(request, JSON.stringify({ OLDX: 'NEWX', BBCA: 'BBCA' }), 'application/json');
+      }
+
+      if (pathname === '/saham/OLDX/' || pathname === '/api/stocks/OLDX.json') {
+        return assetResponse(request, 'stale old-code asset', 'text/plain; charset=utf-8');
+      }
+
+      if (pathname === '/api/') {
+        return assetResponse(request, '<html lang="id">API docs</html>', 'text/html; charset=utf-8');
+      }
+
+      if (pathname === '/api/stocks.json') {
+        return assetResponse(request, JSON.stringify({ stocks: [] }), 'application/json');
+      }
+
+      if (pathname === '/api/stocks/BBCA.json') {
+        return assetResponse(request, JSON.stringify(stockFixture), 'application/json');
+      }
+
+      if (pathname === '/api/indices.json') {
+        return assetResponse(request, JSON.stringify({ indices: [] }), 'application/json');
+      }
+
+      if (pathname === '/api/indices/ihsg.json') {
+        return assetResponse(request, JSON.stringify({ id: 'ihsg', series: [] }), 'application/json');
+      }
+
+      if (pathname === '/csv/stocks.csv') {
+        return assetResponse(request, 'code,name\nBBCA,Bank Central Asia\n', 'text/csv; charset=utf-8');
+      }
+
+      return new Response(request.method === 'HEAD' ? null : 'missing', { status: 404 });
+    },
+  },
+};
+
+const apiCsvRoutes = [
+  ['/api docs', '/api/', 200],
+  ['/stock-codes.json', '/stock-codes.json', 200],
+  ['/api/stocks.json', '/api/stocks.json', 200],
+  ['/api/stocks/BBCA.json', '/api/stocks/BBCA.json', 200],
+  ['/api/indices.json', '/api/indices.json', 200],
+  ['/api/indices/ihsg.json', '/api/indices/ihsg.json', 200],
+  ['/csv/stocks.csv', '/csv/stocks.csv', 200],
+  ['/csv/prices/BBCA.csv', '/csv/prices/BBCA.csv', 200],
+  ['/csv/dividends/BBCA.csv', '/csv/dividends/BBCA.csv', 200],
+  ['/csv/splits/BBCA.csv', '/csv/splits/BBCA.csv', 200],
+  ['/csv/financials/BBCA.csv', '/csv/financials/BBCA.csv', 200],
+  ['/csv/shareholders/BBCA.csv', '/csv/shareholders/BBCA.csv', 200],
+  ['/csv/investor-types/BBCA.csv', '/csv/investor-types/BBCA.csv', 200],
+  ['/api/missing.json', '/api/missing.json', 404],
+  ['/csv/missing.csv', '/csv/missing.csv', 404],
+];
+
+function requestFor(path, method = 'GET', headers = {}) {
+  return new Request(`https://saham.risanb.com${path}`, { method, headers });
+}
+
+for (const [label, path, expectedStatus] of apiCsvRoutes) {
+  test(`${label} GET includes CORS and preserves its response`, async () => {
+    const response = await worker.fetch(requestFor(path), env);
+
+    assert.equal(response.status, expectedStatus);
+    assert.equal(response.headers.get('Access-Control-Allow-Origin'), '*');
+
+    if (path === '/api/') {
+      assert.equal(await response.text(), '<html lang="id">API docs</html>');
+    }
+  });
+
+  test(`${label} HEAD includes CORS and has no response body`, async () => {
+    const response = await worker.fetch(requestFor(path, 'HEAD'), env);
+
+    assert.equal(response.status, expectedStatus);
+    assert.equal(response.headers.get('Access-Control-Allow-Origin'), '*');
+    assert.equal(await response.text(), '');
+  });
+
+  test(`${label} OPTIONS returns an open CORS preflight`, async () => {
+    const response = await worker.fetch(requestFor(path, 'OPTIONS', {
+      Origin: 'https://client.example',
+      'Access-Control-Request-Method': 'GET',
+      'Access-Control-Request-Headers': 'Authorization, X-Requested-With',
+    }), env);
+
+    assert.equal(response.status, 204);
+    assert.equal(response.headers.get('Access-Control-Allow-Origin'), '*');
+    assert.equal(response.headers.get('Access-Control-Allow-Methods'), 'GET, HEAD, OPTIONS');
+    assert.equal(response.headers.get('Access-Control-Allow-Headers'), 'Authorization, X-Requested-With');
+    assert.equal(response.headers.get('Access-Control-Max-Age'), '600');
+    assert.match(response.headers.get('Vary') ?? '', /Access-Control-Request-Headers/i);
+    assert.equal(await response.text(), '');
+  });
+}
+
+for (const [path, target] of [
+  ['/api/stocks/OLDX.json', '/api/stocks/NEWX.json'],
+  ...['prices', 'dividends', 'splits', 'financials', 'shareholders', 'investor-types'].map((dataset) => [
+    `/csv/${dataset}/OLDX.csv`,
+    `/csv/${dataset}/NEWX.csv`,
+  ]),
+]) {
+  test(`${path} GET redirects old codes with CORS and preserves query strings`, async () => {
+    const response = await worker.fetch(requestFor(`${path}?from=2020`), env);
+
+    assert.equal(response.status, 301);
+    assert.equal(response.headers.get('Location'), `${target}?from=2020`);
+    assert.equal(response.headers.get('Access-Control-Allow-Origin'), '*');
+  });
+
+  test(`${path} HEAD redirects old codes with CORS and no body`, async () => {
+    const response = await worker.fetch(requestFor(path, 'HEAD'), env);
+
+    assert.equal(response.status, 301);
+    assert.equal(response.headers.get('Access-Control-Allow-Origin'), '*');
+    assert.equal(await response.text(), '');
+  });
+
+  test(`${path} OPTIONS preflights before old-code redirects`, async () => {
+    const response = await worker.fetch(requestFor(path, 'OPTIONS', {
+      Origin: 'https://client.example',
+      'Access-Control-Request-Method': 'GET',
+    }), env);
+
+    assert.equal(response.status, 204);
+    assert.equal(response.headers.get('Access-Control-Allow-Origin'), '*');
+  });
+}
+
+for (const path of ['/saham/OLDX/', '/en/saham/OLDX/']) {
+  test(`${path} page redirects old codes with CORS`, async () => {
+    const response = await worker.fetch(requestFor(path), env);
+
+    assert.equal(response.status, 301);
+    assert.equal(response.headers.get('Access-Control-Allow-Origin'), '*');
+  });
+
+  test(`${path} HEAD redirects old codes without a body`, async () => {
+    const response = await worker.fetch(requestFor(path, 'HEAD'), env);
+
+    assert.equal(response.status, 301);
+    assert.equal(response.headers.get('Access-Control-Allow-Origin'), '*');
+    assert.equal(await response.text(), '');
+  });
+}
+
 for (const [name, path, expected] of [
   ['prices', '/csv/prices/BBCA.csv', 'date,open,high,low,close,adj_close,volume,value,source\n2026-12-18,5950,6000,5900,5975,5975,187284500,1100000000000,idx\n'],
   ['dividends', '/csv/dividends/BBCA.csv', 'ex_date,amount,currency,source\n2025-01-01,100,IDR,Yahoo\n'],
@@ -80,39 +201,17 @@ for (const [name, path, expected] of [
 }
 
 test('current stock codes do not redirect to themselves', async () => {
-  const response = await worker.fetch(new Request('https://saham.risanb.com/api/stocks/BBCA.json'), env);
+  const response = await worker.fetch(requestFor('/api/stocks/BBCA.json'), env);
 
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('Location'), null);
   assert.equal(response.headers.get('Access-Control-Allow-Origin'), '*');
 });
 
-test('old codes redirect before stale static assets and preserve query strings', async () => {
-  const response = await worker.fetch(new Request('https://saham.risanb.com/saham/OLDX/?view=chart'), env);
-
-  assert.equal(response.status, 301);
-  assert.equal(response.headers.get('Location'), '/saham/NEWX/?view=chart');
-});
-
-test('old price CSVs redirect before stale stock JSON assets', async () => {
-  const response = await worker.fetch(new Request('https://saham.risanb.com/csv/prices/OLDX.csv?from=2020'), env);
-
-  assert.equal(response.status, 301);
-  assert.equal(response.headers.get('Location'), '/csv/prices/NEWX.csv?from=2020');
-  assert.equal(response.headers.get('Access-Control-Allow-Origin'), '*');
-});
-
-test('missing stock CSVs include CORS headers', async () => {
-  const response = await worker.fetch(new Request('https://saham.risanb.com/csv/prices/MISSING.csv'), env);
-
-  assert.equal(response.status, 404);
-  assert.equal(response.headers.get('Access-Control-Allow-Origin'), '*');
-});
-
-test('every per-share CSV path runs through the Worker before static assets', () => {
+test('every API and CSV route family runs through the Worker', () => {
   const config = readFileSync(new URL('../../wrangler.toml', import.meta.url), 'utf8');
 
-  for (const dataset of ['prices', 'dividends', 'splits', 'financials', 'shareholders', 'investor-types']) {
-    assert.match(config, new RegExp(`"/csv/${dataset}/\\*"`));
-  }
+  assert.match(config, /"\/api\/\*"/);
+  assert.match(config, /"\/csv\/\*"/);
+  assert.match(config, /"\/stock-codes\.json"/);
 });

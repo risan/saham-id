@@ -11,18 +11,14 @@ custom_domain = true
 directory = "./dist"
 binding = "ASSETS"
 not_found_handling = "404-page"
-# The home page picks a language, stock pages/APIs may be an old code, and per-share CSVs are built from stock JSON.
+# The Worker handles CORS preflights before static assets on every API and CSV path.
 run_worker_first = [
   "/",
   "/saham/*",
   "/en/saham/*",
-  "/api/stocks/*",
-  "/csv/prices/*",
-  "/csv/dividends/*",
-  "/csv/splits/*",
-  "/csv/financials/*",
-  "/csv/shareholders/*",
-  "/csv/investor-types/*",
+  "/api/*",
+  "/csv/*",
+  "/stock-codes.json",
 ]
 
 # Workers Builds deploys pull requests with `wrangler preview`, which needs this block even when it is empty.

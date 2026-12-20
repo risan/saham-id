@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": "^22.23.0 || ^24.22.0 || ^26.12.0"
   },
   "scripts": {
     "scrape:idx": "node scrapers/idx.js",
@@ -17,7 +17,10 @@
     "test": "node --test --test-concurrency=2 --test-reporter=spec \"scrapers/*.test.js\" \"scripts/*.test.js\" \"src/lib/*.test.js\"",
     "dev": "astro dev",
     "build": "astro build && node scripts/check-dist.js",
-    "preview": "wrangler dev"
+    "cf:package": "npm run build && node scripts/prepare-cf-output.js",
+    "cf:dry-run": "node scripts/cf-local-command.js dry-run",
+    "cf:deploy:local": "node scripts/cf-local-command.js deploy",
+    "cf:deploy:ci": "node scripts/cf-ci-deploy.js"
   },
   "dependencies": {
     "@fontsource-variable/schibsted-grotesk": "^5.3.1",
@@ -28,6 +31,7 @@
     "uplot": "^1.6.32"
   },
   "devDependencies": {
-    "wrangler": "^4.176.0"
+    "cf": "1.0.0",
+    "smol-toml": "1.9.1"
   }
 }

@@ -45,15 +45,27 @@ test('mergeSnapshots replaces the same date and adds a new date', () => {
   assert.deepEqual(merged.map((row) => `${row[0]} ${row[1]}`), ['2026-12-01 A', '2026-12-20 C', '2027-01-05 C']);
 });
 
-test('scrapeCode writes the file and a failed fetch leaves it unchanged', async () => {
+test('mergeSnapshots preserves another source on the same snapshot date', () => {
+  const bca = ['2026-12-20', 'Issuer holding', '100', '54', 'BCA 9M26'];
+  const oldIdx = ['2026-12-20', 'Public float', '50', '27', 'IDX'];
+  const newIdx = ['2026-12-20', 'Updated public float', '52', '28', 'IDX'];
+
+  assert.deepEqual(mergeSnapshots([bca, oldIdx], [newIdx]), [bca, newIdx]);
+});
+
+test('scrapeCode keeps the issuer snapshot deduplicated and a failed fetch leaves data unchanged', async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'shareholders-'));
   const file = path.join(dir, 'BBCA.csv');
+  await fs.writeFile(file, 'date,holder,shares,percentage,source\n2026-09-30,PT Dwimuria Investama Andalan,67729950000,54.94,BCA 9M26\n2026-09-30,Public,55111801300,44.71,BCA 9M26\n2026-09-30,Treasury Stock,433298700,0.35,BCA 9M26\n');
 
   await scrapeCode({ code: 'BBCA', fetchText: async () => fixture, dir, date: '2026-12-20' });
 
   const stored = await fs.readFile(file, 'utf8');
 
-  assert.equal(stored, 'date,holder,shares,percentage,source\n2026-12-20,Masyarakat Non Warkat,51859707978,42.068,IDX\n');
+  assert.equal(stored, 'date,holder,shares,percentage,source\n2026-09-30,PT Dwimuria Investama Andalan,67729950000,54.94,BCA 9M26\n2026-09-30,Public,55111801300,44.71,BCA 9M26\n2026-09-30,Treasury Stock,433298700,0.35,BCA 9M26\n2026-12-20,Masyarakat Non Warkat,51859707978,42.068,IDX\n');
+
+  await scrapeCode({ code: 'BBCA', fetchText: async () => fixture, dir, date: '2026-12-20' });
+  assert.equal(await fs.readFile(file, 'utf8'), stored);
 
   await assert.rejects(scrapeCode({ code: 'BBCA', fetchText: async () => { throw new Error('blocked'); }, dir, date: '2026-12-21' }));
   await assert.rejects(scrapeCode({ code: 'BBCA', fetchText: async () => '{}', dir, date: '2026-12-21' }));
