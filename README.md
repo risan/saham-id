@@ -85,6 +85,10 @@ npm run scrape:shareholders  # IDX company-profile ownership rows and cash divid
 npm run scrape:ksei          # KSEI monthly ownership by investor type
 ```
 
+### Renamed stock codes
+
+When IDX confirms a code change, update the old row's `current_code` in `data/stock-codes.csv` to the new code and retain the historical data files. This registry update is manual: the scraper adds newly observed codes but does not infer company identity from names. The build resolves chained aliases, combines old and current datasets into the current stock record, prefers current-code rows on overlapping dates, and removes alias rows from the explorer. Old page, JSON, and CSV URLs redirect to the canonical code. Invalid alias cycles fail the build.
+
 ## Deployment
 
 Cloudflare account setup is required before the target domain or routes are available. In the Cloudflare dashboard:

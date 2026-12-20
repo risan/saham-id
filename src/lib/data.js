@@ -182,14 +182,43 @@ export function readInvestorTypes(code) {
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
-function buildStock(row) {
-  const idxRows = readIdxHistory(row.code);
-  const yahooRows = readYahooHistory(row.code);
-  const dividends = readDividends(row.code);
-  const splits = readSplits(row.code);
-  const financials = readFinancials(row.code);
-  const shareholders = readShareholders(row.code);
-  const investorTypes = readInvestorTypes(row.code);
+export function canonicalCode(code, registry = oldCodes()) {
+  const aliases = new Map(registry.filter((row) => row.current_code).map((row) => [row.code, row.current_code]));
+  const seen = new Set();
+  let current = code;
+
+  while (aliases.has(current) && aliases.get(current) !== current) {
+    if (seen.has(current)) {
+      throw new Error(`Stock-code alias cycle at ${current}`);
+    }
+
+    seen.add(current);
+    current = aliases.get(current);
+  }
+
+  return current;
+}
+
+function readMerged(codes, read, key = (row) => row.date) {
+  const rows = new Map();
+
+  for (const code of codes) {
+    for (const row of read(code)) {
+      rows.set(key(row), row);
+    }
+  }
+
+  return [...rows.values()].sort((a, b) => key(a).localeCompare(key(b)));
+}
+
+function buildStock(row, codes = [row.code]) {
+  const idxRows = readMerged(codes, readIdxHistory);
+  const yahooRows = readMerged(codes, readYahooHistory);
+  const dividends = dedupeDividends(codes.flatMap(readDividends));
+  const splits = readMerged(codes, readSplits);
+  const financials = readMerged(codes, readFinancials, (report) => `${report.period_end}:${report.period}`);
+  const shareholders = readMerged(codes, readShareholders, (holder) => `${holder.date}:${holder.holder}`);
+  const investorTypes = readMerged(codes, readInvestorTypes);
   const history = mergeAndAdjustHistory({ idxRows, yahooRows, splits, dividends });
   const lastIdx = idxRows.at(-1) ?? null;
   const last = history.at(-1) ?? null;
@@ -236,9 +265,19 @@ let stocksCache;
 
 export function allStocks() {
   if (!stocksCache) {
-    stocksCache = readTable(STOCKS_FILE)
-      .filter((row) => row.code)
-      .map(buildStock)
+    const registry = oldCodes();
+    const masters = readTable(STOCKS_FILE).filter((row) => row.code);
+    const knownCodes = new Set([...registry.map((row) => row.code), ...masters.map((row) => row.code)]);
+
+    const canonicalByCode = new Map([...knownCodes].map((code) => [code, canonicalCode(code, registry)]));
+
+    stocksCache = masters
+      .filter((row) => canonicalByCode.get(row.code) === row.code)
+      .map((row) => {
+        const aliases = [...knownCodes].filter((code) => code !== row.code && canonicalByCode.get(code) === row.code);
+
+        return buildStock(row, [...aliases, row.code]);
+      })
       .sort((a, b) => a.code.localeCompare(b.code));
   }
 
