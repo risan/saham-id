@@ -6,9 +6,37 @@
 
 const STOCK_PATH = /^\/(en\/)?saham\/([A-Za-z0-9_-]+)\/?$/;
 const API_PATH = /^\/api\/stocks\/([A-Za-z0-9_-]+)\.json$/;
-const CSV_PRICES_PATH = /^\/csv\/prices\/([A-Za-z0-9_-]+)\.csv$/;
+const CSV_PATH = /^\/csv\/(prices|dividends|splits|financials|shareholders|investor-types)\/([A-Za-z0-9_-]+)\.csv$/;
 const CRAWLER_USER_AGENT = /bot|crawl|spider|slurp|preview|facebookexternalhit|lighthouse/i;
-const CSV_HEADER = 'date,open,high,low,close,adj_close,volume,value,source';
+const CSV_DATASETS = {
+  prices: {
+    field: 'history',
+    columns: ['date', 'open', 'high', 'low', 'close', 'adj_close', 'volume', 'value', 'source'],
+  },
+  dividends: {
+    field: 'dividends',
+    columns: ['ex_date', 'amount', 'currency', 'source'],
+  },
+  splits: {
+    field: 'splits',
+    columns: ['date', 'numerator', 'denominator', 'source'],
+  },
+  financials: {
+    field: 'financials',
+    columns: ['period_end', 'period', 'currency', 'revenue', 'net_profit', 'total_assets', 'total_liabilities', 'total_equity', 'eps', 'published', 'source_url'],
+  },
+  shareholders: {
+    field: 'shareholders',
+    columns: ['date', 'holder', 'shares', 'percentage', 'source'],
+  },
+  'investor-types': {
+    field: 'investor_types',
+    columns: [
+      'date', 'local_is', 'local_cp', 'local_pf', 'local_ib', 'local_id', 'local_mf', 'local_sc', 'local_fd', 'local_ot', 'local_total',
+      'foreign_is', 'foreign_cp', 'foreign_pf', 'foreign_ib', 'foreign_id', 'foreign_mf', 'foreign_sc', 'foreign_fd', 'foreign_ot', 'foreign_total', 'source',
+    ],
+  },
+};
 
 function chosenLanguage(request) {
   const cookie = /(?:^|;\s*)lang=(id|en)(?:;|$)/.exec(request.headers.get('Cookie') ?? '');
@@ -56,65 +84,91 @@ async function currentCode(env, request, code) {
   return (await response.json())[code.toUpperCase()] ?? null;
 }
 
-async function redirectOldCode(request, env, url, code, target) {
-  const existing = await env.ASSETS.fetch(request);
+function withCors(response) {
+  const headers = new Headers(response.headers);
 
-  if (existing.status !== 404) {
-    return existing;
-  }
+  headers.set('Access-Control-Allow-Origin', '*');
 
-  const current = await currentCode(env, request, code);
-
-  if (!current) {
-    return existing;
-  }
-
-  return new Response(null, { status: 301, headers: { Location: `${target(current)}${url.search}` } });
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
 }
 
-const cell = (value) => (value === null || value === undefined ? '' : String(value));
+function redirectTo(location) {
+  return new Response(null, {
+    status: 301,
+    headers: {
+      Location: location,
+      'Access-Control-Allow-Origin': '*',
+      'Cache-Control': 'public, max-age=3600',
+    },
+  });
+}
 
-async function servePricesCsv(request, env, url, code) {
-  const upper = code.toUpperCase();
-  const asset = await env.ASSETS.fetch(new URL(`/api/stocks/${upper}.json`, request.url));
+async function redirectOldCode(request, env, url, code, target) {
+  const current = await currentCode(env, request, code);
 
-  if (asset.status === 404) {
-    const current = await currentCode(env, request, upper);
-
-    if (current) {
-      return new Response(null, { status: 301, headers: { Location: `/csv/prices/${current}.csv${url.search}` } });
-    }
-
-    return new Response('Not found', { status: 404 });
+  if (current && current.toUpperCase() !== code.toUpperCase()) {
+    return redirectTo(`${target(current)}${url.search}`);
   }
 
-  if (!asset.ok) {
-    return asset;
+  return withCors(await env.ASSETS.fetch(request));
+}
+
+function csvCell(value) {
+  if (value === null || value === undefined) {
+    return '';
   }
 
-  const stock = await asset.json();
+  const text = String(value);
+
+  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}
+
+function toCsv(rows, columns) {
   const lines = [
-    CSV_HEADER,
-    ...(stock.history ?? []).map((point) => [
-      point.date,
-      point.open,
-      point.high,
-      point.low,
-      point.close,
-      point.adj_close,
-      point.volume,
-      point.value,
-      point.source,
-    ].map(cell).join(',')),
+    columns.join(','),
+    ...rows.map((row) => columns.map((column) => csvCell(row?.[column])).join(',')),
   ];
 
-  return new Response(`${lines.join('\n')}\n`, {
+  return `${lines.join('\n')}\n`;
+}
+
+function csvResponse(rows, columns) {
+  return new Response(toCsv(rows, columns), {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
       'Access-Control-Allow-Origin': '*',
       'Cache-Control': 'public, max-age=3600',
     },
   });
+}
+
+async function serveStockCsv(request, env, url, datasetName, code) {
+  const upper = code.toUpperCase();
+  const current = await currentCode(env, request, upper);
+
+  if (current && current.toUpperCase() !== upper) {
+    return redirectTo(`/csv/${datasetName}/${current}.csv${url.search}`);
+  }
+
+  const resolvedCode = current?.toUpperCase() ?? upper;
+  const asset = await env.ASSETS.fetch(new URL(`/api/stocks/${resolvedCode}.json`, request.url));
+
+  if (asset.status === 404) {
+    return withCors(new Response('Not found', { status: 404 }));
+  }
+
+  if (!asset.ok) {
+    return withCors(asset);
+  }
+
+  const stock = await asset.json();
+  const dataset = CSV_DATASETS[datasetName];
+
+  return csvResponse(Array.isArray(stock[dataset.field]) ? stock[dataset.field] : [], dataset.columns);
 }
 
 export default {
@@ -137,10 +191,10 @@ export default {
       return redirectOldCode(request, env, url, api[1], (current) => `/api/stocks/${current}.json`);
     }
 
-    const csv = CSV_PRICES_PATH.exec(url.pathname);
+    const csv = CSV_PATH.exec(url.pathname);
 
     if (csv) {
-      return servePricesCsv(request, env, url, csv[1]);
+      return serveStockCsv(request, env, url, csv[1], csv[2]);
     }
 
     return env.ASSETS.fetch(request);
