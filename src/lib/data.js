@@ -214,7 +214,7 @@ function readMerged(codes, read, key = (row) => row.date) {
 function buildStock(row, codes = [row.code]) {
   const idxRows = readMerged(codes, readIdxHistory);
   const yahooRows = readMerged(codes, readYahooHistory);
-  const dividends = dedupeDividends(codes.flatMap(readDividends));
+  const dividends = dedupeDividends([...codes].reverse().flatMap(readDividends));
   const splits = readMerged(codes, readSplits);
   const financials = readMerged(codes, readFinancials, (report) => `${report.period_end}:${report.period}`);
   const shareholders = readMerged(codes, readShareholders, (holder) => `${holder.date}:${holder.holder}`);
