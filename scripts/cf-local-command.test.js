@@ -3,9 +3,8 @@ import test from 'node:test';
 import {
   assertLocalCredentialScope,
   buildCfArgs,
-  findZoneOwnerForHostname,
-  parseJsonOutput,
 } from './cf-local-command.js';
+import { findZoneOwnerForHostname, parseJsonOutput } from './cf-zone.js';
 
 test('selects the most specific active zone and its owner for the configured hostname', () => {
   const zones = [
