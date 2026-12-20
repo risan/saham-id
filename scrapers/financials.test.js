@@ -60,6 +60,7 @@ test('parseReport reads the IDX insurance premium revenue concept', () => {
     name: 'insurer.html',
     text: `
       <ix:nonFraction name="idx-dei:CurrentPeriodEndDate" contextRef="CurrentYearInstant">March 31, 2025</ix:nonFraction>
+      <ix:nonNumeric name="idx-dei:DescriptionOfPresentationCurrency">Rupiah / IDR</ix:nonNumeric>
       <ix:nonFraction name="idx-cor:RevenueFromInsurancePremiums" contextRef="CurrentYearDuration" unitRef="IDR" scale="6">12,345</ix:nonFraction>
       <ix:nonFraction name="idx-cor:Assets" contextRef="CurrentYearInstant" unitRef="IDR" scale="6">1,000,000</ix:nonFraction>
     `,
@@ -140,6 +141,7 @@ test('parseReport rescales EPS emitted with scale="0" in scaled millions/billion
   assert.equal(tlkm.eps, '179.83');
 
   const bbriHtml = `
+    <ix:nonNumeric name="idx-dei:DescriptionOfPresentationCurrency">IDR</ix:nonNumeric>
     <ix:nonFraction name="idx-cor:Assets" contextRef="CurrentYearInstant" unitRef="IDR" scale="6">2,123,446,818</ix:nonFraction>
     <ix:nonFraction name="idx-cor:BasicEarningsLossPerShareFromContinuingOperations" contextRef="CurrentYearDuration" unitRef="IDRPerShares" scale="0">0.000271</ix:nonFraction>
   `;
@@ -199,12 +201,14 @@ test('rowsFromList falls back to the instance ZIP when the inline ZIP is invalid
     }
 
     return storedZip('instance.xbrl', `
-      <idx-cor:Assets contextRef="CurrentYearInstant" unitRef="IDR">1200000</idx-cor:Assets>
-      <idx-cor:SalesAndRevenue contextRef="CurrentYearDuration" unitRef="IDR">300000</idx-cor:SalesAndRevenue>
+      <idx-dei:DescriptionOfPresentationCurrency contextRef="CurrentYearInstant">USD</idx-dei:DescriptionOfPresentationCurrency>
+      <idx-cor:Assets contextRef="CurrentYearInstant" unitRef="USD">1200000</idx-cor:Assets>
+      <idx-cor:SalesAndRevenue contextRef="CurrentYearDuration" unitRef="USD">300000</idx-cor:SalesAndRevenue>
     `);
   });
 
   assert.equal(rows.length, 1);
+  assert.equal(rows[0][2], 'USD');
   assert.equal(rows[0][3], '300000');
   assert.equal(rows[0][5], '1200000');
   assert.match(rows[0][10], /instance\.zip$/);
@@ -388,5 +392,44 @@ test('scrapeCodesExplicit counts saved reports from both concurrent workers', as
     assert.equal((await readCsvRows(path.join(outDir, 'BBRI.csv'))).length, 1);
   } finally {
     await fs.rm(outDir, { recursive: true, force: true });
+  }
+});
+
+for (const currency of ['', 'Unknown currency']) {
+  test(`parseReport leaves figures empty without authoritative currency: ${currency || 'missing'}`, () => {
+    const report = parseReport([{ name: 'instance.xbrl', text: `
+      <idx-dei:DescriptionOfPresentationCurrency>${currency}</idx-dei:DescriptionOfPresentationCurrency>
+      <idx-cor:Assets contextRef="CurrentYearInstant" unitRef="USD">1200000</idx-cor:Assets>
+      <idx-cor:SalesAndRevenue contextRef="CurrentYearDuration" unitRef="USD">300000</idx-cor:SalesAndRevenue>
+    ` }]);
+
+    assert.equal(report.currency, '');
+    for (const key of ['revenue', 'netProfit', 'totalAssets', 'totalLiabilities', 'totalEquity', 'eps']) {
+      assert.equal(report[key], '');
+    }
+  });
+}
+
+test('rowsFromList records a missing-currency gap and preserves prior verified figures', async () => {
+  const list = { Results: [{ KodeEmiten: 'BBCA', File_Modified: '2026-02-20', Attachments: [
+    { File_Name: 'instance.zip', File_Path: '/instance.zip' },
+  ] }] };
+  const stored = [['2025-12-31', 'FY', 'USD', '100', '50', '500', '200', '300', '10', '2026-01-27', 'https://example.test/old.zip']];
+  const warnings = [];
+  const previousWarn = console.warn;
+  console.warn = (message) => warnings.push(message);
+
+  try {
+    const rows = await rowsFromList(list, 2025, 'FY', async () => storedZip('instance.xbrl',
+      '<idx-cor:Assets contextRef="CurrentYearInstant" unitRef="USD">1200000</idx-cor:Assets>'),
+    { storedByCode: new Map([['BBCA', stored]]) });
+
+    assert.deepEqual(rows, []);
+    assert.match(warnings.join(' '), /no verified presentation currency/);
+    assert.match(warnings.join(' '), /prior stored figures retained/);
+    assert.equal(stored[0][2], 'USD');
+    assert.equal(stored[0][5], '500');
+  } finally {
+    console.warn = previousWarn;
   }
 });

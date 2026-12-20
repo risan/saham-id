@@ -117,10 +117,12 @@ export const parseReport = (files) => {
     ?? findFactMatch(html, 'SalesAndRevenue', 'CurrentYearDuration')
     ?? findFactMatch(html, 'InterestIncome', 'CurrentYearDuration');
   const statementScale = statementFact?.scale ?? 0;
-  const firstOf = (concepts, contextPrefix) => concepts.map((concept) => readFact(html, concept, contextPrefix, statementScale)).find((value) => value !== '') ?? '';
   const currencyText = html.match(/name="idx-dei(?:-[^:"]+)?:DescriptionOfPresentationCurrency"[^>]*>([^<]*)/)?.[1]
     ?? html.match(/<idx-dei(?:-[^:>]+)?:DescriptionOfPresentationCurrency\b[^>]*>([^<]*)/)?.[1];
-  const currency = currencyText?.match(/\/\s*([A-Z]{3})/)?.[1] ?? 'IDR';
+  const currency = currencyText?.trim().match(/(?:^|\/\s*)([A-Z]{3})$/)?.[1] ?? '';
+  const firstOf = (concepts, contextPrefix) => currency
+    ? concepts.map((concept) => readFact(html, concept, contextPrefix, statementScale)).find((value) => value !== '') ?? ''
+    : '';
 
   return {
     periodEnd: readDate(html, 'CurrentPeriodEndDate'),
@@ -233,7 +235,7 @@ export const rowsFromList = async (list, year, period, loadZip, { storedByCode =
           break;
         }
 
-        parseErrors.push(`${attachment.File_Name}: no parseable assets`);
+        parseErrors.push(`${attachment.File_Name}: ${parsed.currency ? 'no parseable assets' : 'no verified presentation currency'}`);
       } catch (error) {
         parseErrors.push(`${attachment.File_Name}: ${error.message}`);
       }
