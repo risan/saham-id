@@ -44,6 +44,9 @@ test('mergeAndAdjustHistory joins real Yahoo and IDX BBCA histories on the same 
   const first = merged[0];
   const preJoin = merged.find((row) => row.date === '2019-12-30');
   const atJoin = merged.find((row) => row.date === '2020-01-02');
+  const beforeOldSplit = merged.find((row) => row.date === '2008-01-25');
+  const onOldSplit = merged.find((row) => row.date === '2008-01-28');
+  const afterOldSplit = merged.find((row) => row.date === '2008-01-29');
   const preSplit = merged.find((row) => row.date === '2021-10-12');
   const postSplit = merged.find((row) => row.date === '2021-10-13');
 
@@ -56,6 +59,16 @@ test('mergeAndAdjustHistory joins real Yahoo and IDX BBCA histories on the same 
   assert.equal(atJoin.close, 33450);
   assert.ok(atJoin.close >= atJoin.low && atJoin.close <= atJoin.high);
   assert.ok(Math.abs(atJoin.close - preJoin.close) / preJoin.close < 0.01);
+
+  // Yahoo's old raw quotes need each later split applied to return to their historical share basis.
+  assert.equal(beforeOldSplit.close, 7200);
+  assert.equal(onOldSplit.close, 3600);
+  assert.equal(afterOldSplit.close, 3575);
+  assert.equal(beforeOldSplit.open, 6900);
+  assert.equal(onOldSplit.high, 3625);
+  assert.equal(beforeOldSplit.volume, 26583000);
+  assert.equal(onOldSplit.volume, 9246500);
+  assert.equal(beforeOldSplit.adj_close, onOldSplit.adj_close);
 
   // Raw close across the 2021-10-13 5:1 split stays as IDX published it.
   assert.equal(preSplit.close, 36600);
@@ -74,6 +87,42 @@ test('mergeAndAdjustHistory joins real Yahoo and IDX BBCA histories on the same 
   const yearAgo = [...merged].reverse().find((row) => row.date <= target.toISOString().slice(0, 10) && row.adj_close > 0);
 
   assert.equal(ret1y, last.adj_close / yearAgo.adj_close - 1);
+});
+
+test('mergeAndAdjustHistory handles a split on the Yahoo-to-IDX join date', () => {
+  const merged = mergeAndAdjustHistory({
+    idxRows: [
+      { date: '2020-01-02', open: 50, high: 50, low: 50, close: 50, volume: 1000 },
+    ],
+    yahooRows: [
+      { date: '2020-01-01', open: 50, high: 50, low: 50, close: 50, adj_close: 50, volume: 2000 },
+    ],
+    splits: [{ date: '2020-01-02', numerator: 2, denominator: 1, source: 'yahoo' }],
+  });
+  const preJoin = merged.find((row) => row.date === '2020-01-01');
+  const atJoin = merged.find((row) => row.date === '2020-01-02');
+
+  assert.equal(preJoin.close, 100);
+  assert.equal(preJoin.volume, 1000);
+  assert.equal(preJoin.adj_close, 50);
+  assert.equal(atJoin.close, 50);
+  assert.equal(atJoin.source, 'idx');
+});
+
+test('mergeAndAdjustHistory ignores non-finite split ratios', () => {
+  const merged = mergeAndAdjustHistory({
+    idxRows: [
+      { date: '2020-01-02', open: 50, high: 50, low: 50, close: 50, volume: 1000 },
+    ],
+    yahooRows: [
+      { date: '2020-01-01', open: 50, high: 50, low: 50, close: 50, adj_close: 50, volume: 2000 },
+    ],
+    splits: [{ date: '2020-01-02', numerator: Infinity, denominator: 1, source: 'yahoo' }],
+  });
+  const preJoin = merged.find((row) => row.date === '2020-01-01');
+
+  assert.equal(preJoin.close, 50);
+  assert.equal(preJoin.volume, 2000);
 });
 
 test('dedupeDividends prefers IDX over Yahoo on the same ex_date', () => {

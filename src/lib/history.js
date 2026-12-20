@@ -5,13 +5,14 @@ const scalePrice = (value, factor) => (value === null || value === undefined ? n
 const scaleVolume = (value, factor) => (value === null || value === undefined ? null : Math.round(value / factor));
 
 const normalizeSplits = (splits) => (splits ?? [])
-  .filter((split) => split.date && Number(split.numerator) > 0 && Number(split.denominator) > 0)
   .map((split) => ({
     date: split.date,
     numerator: Number(split.numerator),
     denominator: Number(split.denominator),
     source: split.source || 'yahoo',
   }))
+  .filter((split) => split.date && Number.isFinite(split.numerator) && split.numerator > 0
+    && Number.isFinite(split.denominator) && split.denominator > 0)
   .sort((a, b) => a.date.localeCompare(b.date));
 
 // Deduplicate dividends by ex_date, preferring official IDX entries over Yahoo when both exist.
@@ -165,37 +166,35 @@ export function mergeAndAdjustHistory({ idxRows = [], yahooRows = [], splits = [
     const lastPre = preJoinYahoo.at(-1);
 
     if (lastPre?.adj_close > 0 && idxAtJoin.adj_close > 0 && idxAtJoin.close > 0) {
-      let bridgeFactor = idxAtJoin.adj_close / idxAtJoin.close;
-
-      for (const split of cleanSplits) {
-        if (split.date > lastPre.date && split.date <= firstIdxDate) {
-          bridgeFactor *= split.denominator / split.numerator;
-        }
-      }
-
       const preRawClose = lastPre.close !== null ? lastPre.close * postJoinSplitFactor : null;
 
       if (preRawClose && preRawClose > 0) {
-        anchorScale = (preRawClose * bridgeFactor) / lastPre.adj_close;
+        const idxAdjustmentFactor = idxAtJoin.adj_close / idxAtJoin.close;
+
+        anchorScale = (preRawClose * idxAdjustmentFactor) / lastPre.adj_close;
       }
     }
   }
 
-  const joinedYahoo = preJoinYahoo.map((row) => ({
-    date: row.date,
-    open: scalePrice(row.open, postJoinSplitFactor),
-    high: scalePrice(row.high, postJoinSplitFactor),
-    low: scalePrice(row.low, postJoinSplitFactor),
-    close: scalePrice(row.close, postJoinSplitFactor),
-    adj_close: row.adj_close !== null && row.adj_close !== undefined
-      ? round(row.adj_close * anchorScale, 4)
-      : scalePrice(row.close, postJoinSplitFactor),
-    change: null,
-    volume: scaleVolume(row.volume, postJoinSplitFactor),
-    value: null,
-    listed_shares: null,
-    source: 'yahoo',
-  }));
+  const joinedYahoo = preJoinYahoo.map((row) => {
+    const rawSplitFactor = splitFactorAfter(cleanSplits, row.date);
+
+    return {
+      date: row.date,
+      open: scalePrice(row.open, rawSplitFactor),
+      high: scalePrice(row.high, rawSplitFactor),
+      low: scalePrice(row.low, rawSplitFactor),
+      close: scalePrice(row.close, rawSplitFactor),
+      adj_close: row.adj_close !== null && row.adj_close !== undefined
+        ? round(row.adj_close * anchorScale, 4)
+        : scalePrice(row.close, rawSplitFactor),
+      change: null,
+      volume: scaleVolume(row.volume, rawSplitFactor),
+      value: null,
+      listed_shares: null,
+      source: 'yahoo',
+    };
+  });
 
   return [...joinedYahoo, ...sortedIdx];
 }
