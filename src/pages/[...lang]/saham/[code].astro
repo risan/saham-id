@@ -275,6 +275,9 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
               </tbody>
             </table>
           </div>
+          {stock.shareholders.length === 0 && (
+            <p class="muted small">{m.stock_named_disclosure_unavailable()}</p>
+          )}
         </div>
       )}
       {stock.shareholders.length > 0 && (
@@ -476,6 +479,10 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
   .figures dd {
     margin: var(--s-1) 0 0;
     font-weight: var(--fw-strong);
+  }
+
+  .figures dd a {
+    overflow-wrap: anywhere;
   }
 
   .chart-card {
