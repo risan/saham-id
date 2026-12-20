@@ -12,6 +12,11 @@ const endpoints = [
   ['/api/indices/ID.json', m.api_index()],
   ['/csv/stocks.csv', m.api_csv()],
   ['/csv/prices/CODE.csv', m.api_prices_csv()],
+  ['/csv/dividends/CODE.csv', m.api_dividends_csv()],
+  ['/csv/splits/CODE.csv', m.api_splits_csv()],
+  ['/csv/financials/CODE.csv', m.api_financials_csv()],
+  ['/csv/shareholders/CODE.csv', m.api_shareholders_csv()],
+  ['/csv/investor-types/CODE.csv', m.api_investor_types_csv()],
   ['/download/ARCHIVE.zip', m.api_download_zip()],
   ['/stock-codes.json', m.api_stock_codes()],
 ];
