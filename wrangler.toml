@@ -7,8 +7,8 @@ compatibility_date = "2026-10-01"
 directory = "./dist"
 binding = "ASSETS"
 not_found_handling = "404-page"
-# The home page picks a language, and a stock page or API path may be an old code; every other request is a free static asset.
-run_worker_first = ["/", "/saham/*", "/en/saham/*", "/api/stocks/*"]
+# The home page picks a language, stock pages/APIs may be an old code, and /csv/prices/* is built from stock JSON.
+run_worker_first = ["/", "/saham/*", "/en/saham/*", "/api/stocks/*", "/csv/prices/*"]
 
 # Workers Builds deploys pull requests with `wrangler preview`, which needs this block even when it is empty.
 [previews]

@@ -1,9 +1,19 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
+import { dedupeDividends, mergeAndAdjustHistory, oneYearReturn } from './history.js';
+import { computeRatios } from './ratios.js';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 const STOCKS_FILE = path.join(DATA_DIR, 'idx', 'stocks.csv');
 const PRICES_DIR = path.join(DATA_DIR, 'idx', 'prices');
+const YAHOO_PRICES_DIR = path.join(DATA_DIR, 'yahoo', 'prices');
+const DIVIDENDS_DIR = path.join(DATA_DIR, 'corporate-actions', 'dividends');
+const SPLITS_DIR = path.join(DATA_DIR, 'corporate-actions', 'splits');
+const FINANCIALS_DIR = path.join(DATA_DIR, 'financials');
+const SHAREHOLDERS_DIR = path.join(DATA_DIR, 'shareholders');
+const INVESTOR_TYPES_DIR = path.join(DATA_DIR, 'shareholders', 'investor-types');
+const INDICES_DIR = path.join(DATA_DIR, 'indices');
+const INDICES_META_FILE = path.join(INDICES_DIR, 'indices.json');
 const CODES_FILE = path.join(DATA_DIR, 'stock-codes.csv');
 
 export function parseCsv(text) {
@@ -66,7 +76,7 @@ export function readTable(file) {
 }
 
 const toNumber = (value) => {
-  if (value === '' || value === undefined) {
+  if (value === '' || value === undefined || value === null) {
     return null;
   }
 
@@ -75,28 +85,7 @@ const toNumber = (value) => {
   return Number.isFinite(number) ? number : null;
 };
 
-export function oneYearReturn(history) {
-  const last = history.at(-1);
-
-  if (!last || last.close === null) {
-    return null;
-  }
-
-  const target = new Date(`${last.date}T00:00:00Z`);
-
-  target.setUTCFullYear(target.getUTCFullYear() - 1);
-
-  const targetDate = target.toISOString().slice(0, 10);
-  const base = [...history].reverse().find((point) => point.date <= targetDate && point.close);
-
-  if (!base || history[0].date > targetDate) {
-    return null;
-  }
-
-  return last.close / base.close - 1;
-}
-
-export function readHistory(code) {
+export function readIdxHistory(code) {
   return readTable(path.join(PRICES_DIR, `${code}.csv`))
     .map((row) => ({
       date: row.date,
@@ -107,62 +96,163 @@ export function readHistory(code) {
       change: toNumber(row.change),
       volume: toNumber(row.volume),
       value: toNumber(row.value),
-      listedShares: toNumber(row.listed_shares),
+      listed_shares: toNumber(row.listed_shares),
     }))
     .filter((point) => point.date);
 }
 
+export function readYahooHistory(code) {
+  return readTable(path.join(YAHOO_PRICES_DIR, `${code}.csv`))
+    .map((row) => ({
+      date: row.date,
+      open: toNumber(row.open),
+      high: toNumber(row.high),
+      low: toNumber(row.low),
+      close: toNumber(row.close),
+      adj_close: toNumber(row.adj_close),
+      volume: toNumber(row.volume),
+    }))
+    .filter((point) => point.date);
+}
+
+export function readDividends(code) {
+  return dedupeDividends(readTable(path.join(DIVIDENDS_DIR, `${code}.csv`)));
+}
+
+export function readSplits(code) {
+  return readTable(path.join(SPLITS_DIR, `${code}.csv`))
+    .map((row) => ({
+      date: row.date,
+      numerator: toNumber(row.numerator),
+      denominator: toNumber(row.denominator),
+      source: row.source || 'yahoo',
+    }))
+    .filter((split) => split.date && split.numerator > 0 && split.denominator > 0)
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export function readFinancials(code) {
+  return readTable(path.join(FINANCIALS_DIR, `${code}.csv`))
+    .map((row) => ({
+      period_end: row.period_end,
+      period: row.period,
+      currency: row.currency || null,
+      revenue: toNumber(row.revenue),
+      net_profit: toNumber(row.net_profit),
+      total_assets: toNumber(row.total_assets),
+      total_liabilities: toNumber(row.total_liabilities),
+      total_equity: toNumber(row.total_equity),
+      eps: toNumber(row.eps),
+      published: row.published || null,
+      source_url: row.source_url || null,
+    }))
+    .filter((row) => row.period_end)
+    .sort((a, b) => a.period_end.localeCompare(b.period_end));
+}
+
+export function readShareholders(code) {
+  return readTable(path.join(SHAREHOLDERS_DIR, `${code}.csv`))
+    .map((row) => ({
+      date: row.date,
+      holder: row.holder,
+      shares: toNumber(row.shares),
+      percentage: toNumber(row.percentage),
+      source: row.source || 'IDX',
+    }))
+    .filter((row) => row.date && row.holder);
+}
+
+const INVESTOR_TYPE_KEYS = [
+  'local_is', 'local_cp', 'local_pf', 'local_ib', 'local_id', 'local_mf', 'local_sc', 'local_fd', 'local_ot', 'local_total',
+  'foreign_is', 'foreign_cp', 'foreign_pf', 'foreign_ib', 'foreign_id', 'foreign_mf', 'foreign_sc', 'foreign_fd', 'foreign_ot', 'foreign_total',
+];
+
+export function readInvestorTypes(code) {
+  return readTable(path.join(INVESTOR_TYPES_DIR, `${code}.csv`))
+    .map((row) => {
+      const entry = { date: row.date, source: row.source || 'KSEI' };
+
+      for (const key of INVESTOR_TYPE_KEYS) {
+        entry[key] = toNumber(row[key]) ?? 0;
+      }
+
+      return entry;
+    })
+    .filter((row) => row.date)
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
 function buildStock(row) {
-  const history = readHistory(row.code);
+  const idxRows = readIdxHistory(row.code);
+  const yahooRows = readYahooHistory(row.code);
+  const dividends = readDividends(row.code);
+  const splits = readSplits(row.code);
+  const financials = readFinancials(row.code);
+  const shareholders = readShareholders(row.code);
+  const investorTypes = readInvestorTypes(row.code);
+  const history = mergeAndAdjustHistory({ idxRows, yahooRows, splits, dividends });
+  const lastIdx = idxRows.at(-1) ?? null;
   const last = history.at(-1) ?? null;
-  const listedShares = toNumber(row.listed_shares) ?? last?.listedShares ?? null;
-  const close = last?.close ?? null;
+  const listedShares = toNumber(row.listed_shares) ?? lastIdx?.listed_shares ?? null;
+  const close = lastIdx?.close ?? last?.close ?? null;
+  const ratios = computeRatios({ financials, close, listedShares });
 
   return {
     code: row.code,
     name: row.name,
     sector: row.sector || null,
-    subSector: row.sub_sector || null,
+    sub_sector: row.sub_sector || null,
     industry: row.industry || null,
-    subIndustry: row.sub_industry || null,
+    sub_industry: row.sub_industry || null,
     board: row.board || null,
-    listingDate: row.listing_date || null,
-    listedShares,
+    listing_date: row.listing_date || null,
+    listed_shares: listedShares,
     status: row.status || 'active',
-    delistingDate: row.delisting_date || null,
+    delisting_date: row.delisting_date || null,
     website: row.website || null,
-    lastDate: last?.date ?? null,
+    last_date: last?.date ?? null,
     close,
-    change: last?.change ?? null,
+    adj_close: last?.adj_close ?? null,
+    change: lastIdx?.change ?? null,
     volume: last?.volume ?? null,
-    value: last?.value ?? null,
-    marketValue: close !== null && listedShares !== null ? close * listedShares : null,
-    return1y: oneYearReturn(history),
-    history,
+    value: lastIdx?.value ?? null,
+    market_value: close !== null && listedShares !== null ? close * listedShares : null,
+    return_1y: oneYearReturn(history),
+    pe_ratio: ratios.pe_ratio,
+    pb_ratio: ratios.pb_ratio,
+    roe: ratios.roe,
+    eps_ttm: ratios.eps_ttm,
+    ratios,
+    history: history.map(({ listed_shares: _shares, change: _change, ...point }) => point),
+    dividends,
+    splits,
+    financials,
+    shareholders,
+    investor_types: investorTypes,
   };
 }
 
-let cache;
+let stocksCache;
 
 export function allStocks() {
-  if (!cache) {
-    cache = readTable(STOCKS_FILE)
+  if (!stocksCache) {
+    stocksCache = readTable(STOCKS_FILE)
       .filter((row) => row.code)
       .map(buildStock)
       .sort((a, b) => a.code.localeCompare(b.code));
   }
 
-  return cache;
+  return stocksCache;
 }
 
 export function stockSummary(stock) {
-  const { history, ...summary } = stock;
+  const { history, dividends, splits, financials, shareholders, investor_types: _it, ratios: _r, ...summary } = stock;
 
   return summary;
 }
 
 export function latestDataDate() {
-  return allStocks().reduce((latest, stock) => (stock.lastDate && stock.lastDate > latest ? stock.lastDate : latest), '') || null;
+  return allStocks().reduce((latest, stock) => (stock.last_date && stock.last_date > latest ? stock.last_date : latest), '') || null;
 }
 
 export function oldCodes() {
@@ -173,7 +263,63 @@ export function priceFileCount() {
   return existsSync(PRICES_DIR) ? readdirSync(PRICES_DIR).length : 0;
 }
 
-export const CSV_COLUMNS = ['code', 'name', 'sector', 'board', 'status', 'lastDate', 'close', 'change', 'volume', 'value', 'marketValue', 'return1y'];
+export function readIndexHistory(id) {
+  return readTable(path.join(INDICES_DIR, `${id}.csv`))
+    .map((row) => ({ date: row.date, value: toNumber(row.value) }))
+    .filter((point) => point.date && point.value !== null)
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+let indicesCache;
+
+export function allIndices() {
+  if (!indicesCache) {
+    const metadata = existsSync(INDICES_META_FILE) ? JSON.parse(readFileSync(INDICES_META_FILE, 'utf8')) : [];
+
+    indicesCache = metadata
+      .map((entry) => {
+        const series = readIndexHistory(entry.id);
+        const last = series.at(-1) ?? null;
+
+        return {
+          id: entry.id,
+          code: entry.code,
+          name: entry.name,
+          source: entry.source || 'IDX',
+          start_date: series[0]?.date ?? entry.start_date ?? null,
+          last_date: last?.date ?? null,
+          value: last?.value ?? null,
+          return_1y: oneYearReturn(series.map((point) => ({ date: point.date, close: point.value, adj_close: point.value }))),
+          series,
+        };
+      })
+      .sort((a, b) => {
+        if (a.id === 'ihsg') {
+          return -1;
+        }
+
+        if (b.id === 'ihsg') {
+          return 1;
+        }
+
+        return a.id.localeCompare(b.id);
+      });
+  }
+
+  return indicesCache;
+}
+
+export function indexSummary(index) {
+  const { series: _series, ...summary } = index;
+
+  return summary;
+}
+
+export const CSV_COLUMNS = [
+  'code', 'name', 'sector', 'sub_sector', 'board', 'status', 'last_date',
+  'close', 'adj_close', 'change', 'volume', 'value', 'market_value',
+  'return_1y', 'pe_ratio', 'pb_ratio', 'roe', 'eps_ttm',
+];
 
 const csvCell = (value) => {
   if (value === null || value === undefined) {

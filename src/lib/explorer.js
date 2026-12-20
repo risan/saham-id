@@ -1,9 +1,13 @@
 import { formatCompact, formatNumber, formatPercent } from './format.js';
 
-export function filterRows(rows, { q, sector, board }) {
-  const needle = q.trim().toLowerCase();
+export function filterRows(rows, { q, sector, board, status }) {
+  const needle = (q ?? '').trim().toLowerCase();
 
   return rows.filter((row) => {
+    if (status && status !== 'all' && row.status !== status) {
+      return false;
+    }
+
     if (sector && row.sector !== sector) {
       return false;
     }
@@ -56,6 +60,10 @@ export function cellText(value, kind, locale) {
 
   if (kind === 'percent') {
     return formatPercent(value, locale);
+  }
+
+  if (kind === 'ratio') {
+    return formatNumber(value, locale, 2);
   }
 
   if (kind === 'number') {

@@ -8,15 +8,59 @@ export const getStaticPaths = () => localePaths();
 const endpoints = [
   ['/api/stocks.json', m.api_list()],
   ['/api/stocks/CODE.json', m.api_stock()],
+  ['/api/indices.json', m.api_indices()],
+  ['/api/indices/ID.json', m.api_index()],
   ['/csv/stocks.csv', m.api_csv()],
+  ['/csv/prices/CODE.csv', m.api_prices_csv()],
+  ['/download/ARCHIVE.zip', m.api_download_zip()],
+  ['/stock-codes.json', m.api_stock_codes()],
 ];
 ---
 
 <Base title={m.api_title()} section="api">
   <h1 class="page-title">{m.api_title()}</h1>
   <p class="lede">{m.api_lede()}</p>
-  <ul>
-    {endpoints.map(([path, text]) => <li><code>GET {path}</code><br />{text}</li>)}
-  </ul>
-  <p>{m.api_notes()}</p>
+  <div class="table-scroll">
+    <table class="tbl">
+      <tbody>
+        {endpoints.map(([endpoint, text]) => (
+          <tr>
+            <td class="mono nowrap"><code>GET {endpoint}</code></td>
+            <td>{text}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <p class="notes">{m.api_notes()}</p>
+  <h2>{m.api_example_title()}</h2>
+  <pre class="mono code-block"><code>curl -s https://saham.risanb.com/api/stocks/BBCA.json | head -c 500</code></pre>
 </Base>
+
+<style>
+  .table-scroll {
+    overflow-x: auto;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-1);
+    background: var(--surface);
+    margin: var(--s-4) 0;
+  }
+
+  .nowrap {
+    white-space: nowrap;
+  }
+
+  .notes {
+    color: var(--muted);
+    margin: var(--s-4) 0;
+  }
+
+  .code-block {
+    padding: var(--s-4);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-1);
+    background: var(--surface);
+    overflow-x: auto;
+    font-size: var(--fs-sm);
+  }
+</style>

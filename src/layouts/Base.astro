@@ -6,6 +6,7 @@ import mainFont from '@fontsource-variable/schibsted-grotesk/files/schibsted-gro
 import { latestDataDate } from '../lib/data.js';
 import { formatDate } from '../lib/format.js';
 import { LOCALES, localizeHref, unlocalizedPath } from '../lib/i18n.js';
+import { icon } from '../lib/icons.js';
 import * as m from '../paraglide/messages.js';
 
 const { title, description = m.site_description(), section, indexable = true, alternatePath } = Astro.props;
@@ -17,13 +18,18 @@ const absoluteUrl = (targetLocale) => new URL(localizeHref(pagePath, targetLocal
 
 const NAV_LINKS = [
   ['stocks', '/', m.nav_stocks()],
+  ['compare', '/compare/', m.nav_compare()],
   ['download', '/download/', m.nav_download()],
   ['api', '/api/', m.nav_api()],
 ];
 
 const LANGUAGE_NAMES = { id: 'Bahasa Indonesia', en: 'English' };
 
-const CREDITS = [['IDX', 'https://www.idx.co.id/'], ['Yahoo Finance', 'https://finance.yahoo.com/']];
+const CREDITS = [
+  ['IDX', 'https://www.idx.id/'],
+  ['Yahoo Finance', 'https://finance.yahoo.com/'],
+  ['KSEI', 'https://www.ksei.co.id/'],
+];
 
 // Four ellipses around a point: the kawung motif, drawn on a 24 x 24 grid.
 const KAWUNG_SHAPES = '<ellipse cx="12" cy="6.5" rx="3.6" ry="5"/><ellipse cx="12" cy="17.5" rx="3.6" ry="5"/><ellipse cx="6.5" cy="12" rx="5" ry="3.6"/><ellipse cx="17.5" cy="12" rx="5" ry="3.6"/>';
@@ -82,8 +88,9 @@ const themeLabel = (mode) => m.theme_label({ mode });
             data-label-light={themeLabel(m.theme_light())}
             data-label-dark={themeLabel(m.theme_dark())}
           >
-
-
+            <span class="theme-icon" data-icon="system"><Fragment set:html={icon('monitor', { size: 16 })} /></span>
+            <span class="theme-icon" data-icon="light" hidden><Fragment set:html={icon('sun', { size: 16 })} /></span>
+            <span class="theme-icon" data-icon="dark" hidden><Fragment set:html={icon('moon', { size: 16 })} /></span>
           </button>
           <nav class="seg lang-switch" aria-label={m.language_label()}>
             {LOCALES.map((target) => (
@@ -108,15 +115,17 @@ const themeLabel = (mode) => m.theme_label({ mode });
         <div class="footer-top">
           <p>{m.footer_disclaimer()}</p>
           <nav class="footer-links" aria-label={m.nav_footer()}>
+            <a href={localizeHref('/compare/', locale)}>{m.nav_compare()}</a>
             <a href={localizeHref('/download/', locale)}>{m.nav_download()}</a>
             <a href={localizeHref('/api/', locale)}>{m.nav_api()}</a>
             <a href="https://github.com/risan/saham-id">{m.footer_source()}</a>
           </nav>
         </div>
         <p class="footer-credits">
-          
-          {CREDITS.map(([name, url]) => <a href={url} rel="noopener">{name}</a>)}
-          
+          {m.footer_credits_label()}{' '}
+          {CREDITS.map(([name, url], index) => (
+            <>{index > 0 ? ' · ' : ''}<a href={url} rel="noopener">{name}</a></>
+          ))}
         </p>
       </div>
     </footer>
@@ -154,10 +163,15 @@ const themeLabel = (mode) => m.theme_label({ mode });
       const currentMode = () => (MODES.includes(root.dataset.theme) ? root.dataset.theme : 'system');
 
       function showMode() {
-        const label = toggle.getAttribute(`data-label-${currentMode()}`);
+        const mode = currentMode();
+        const label = toggle.getAttribute(`data-label-${mode}`);
 
         toggle.setAttribute('aria-label', label);
         toggle.setAttribute('title', label);
+
+        for (const el of toggle.querySelectorAll('.theme-icon')) {
+          el.hidden = el.dataset.icon !== mode;
+        }
       }
 
       function remember(mode) {

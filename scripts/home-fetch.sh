@@ -1,5 +1,5 @@
 #!/bin/sh
-# Fetch IDX prices from this box when GitHub's runners are refused by www.idx.id, then push the data.
+# Fetch IDX prices and index levels from this box when GitHub's runners are refused by www.idx.id, then push the data.
 set -u
 
 cd "$(dirname "$0")/.." || exit 1
@@ -9,10 +9,12 @@ if ! git pull --rebase --quiet; then
   exit 1
 fi
 
-node scrapers/idx.js
-status=$?
+status=0
 
-git add data/idx data/stock-codes.csv
+node scrapers/idx.js || status=$?
+node scrapers/indices.js || status=$?
+
+git add data/idx data/indices data/stock-codes.csv
 
 if ! git diff --cached --quiet; then
   if ! git commit -m "Update IDX data $(date -u +%F) from home"; then

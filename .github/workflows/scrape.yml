@@ -11,12 +11,13 @@ on:
         description: Which source to scrape
         type: choice
         options:
+          - all
           - idx
-          - yahoo
           - indices
+          - yahoo
           - financials
           - shareholders
-          - all
+          - ksei
         default: all
 
 permissions:
@@ -30,9 +31,6 @@ jobs:
   scrape:
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    env:
-      # A scheduled run has no input, so it runs every source.
-      SOURCES: ${{ inputs.sources || 'all' }}
     steps:
       - uses: actions/checkout@v7
 
@@ -40,25 +38,53 @@ jobs:
         with:
           node-version-file: .node-version
 
+      - name: Decide sources
+        id: decide
+        run: sh scripts/decide-sources.sh "${{ inputs.sources || 'all' }}" >> "$GITHUB_OUTPUT"
+
       - name: Scrape IDX prices
-        if: (success() || failure()) && (env.SOURCES == 'idx' || env.SOURCES == 'all')
+        id: idx
+        if: (success() || failure()) && steps.decide.outputs.idx == 'true'
         run: npm run scrape:idx
 
-      - name: Scrape Yahoo history
-        if: (success() || failure()) && (env.SOURCES == 'yahoo' || env.SOURCES == 'all')
-        run: npm run scrape:yahoo
-
       - name: Scrape index levels
-        if: (success() || failure()) && (env.SOURCES == 'indices' || env.SOURCES == 'all')
+        id: indices
+        if: (success() || failure()) && steps.decide.outputs.indices == 'true'
         run: npm run scrape:indices
 
+      - name: Scrape Yahoo history
+        id: yahoo
+        if: (success() || failure()) && steps.decide.outputs.yahoo == 'true'
+        run: npm run scrape:yahoo
+
       - name: Scrape financial reports
-        if: (success() || failure()) && (env.SOURCES == 'financials' || env.SOURCES == 'all')
+        id: financials
+        if: (success() || failure()) && steps.decide.outputs.financials == 'true'
         run: npm run scrape:financials
 
       - name: Scrape shareholders
-        if: (success() || failure()) && (env.SOURCES == 'shareholders' || env.SOURCES == 'all')
+        id: shareholders
+        if: (success() || failure()) && steps.decide.outputs.shareholders == 'true'
         run: npm run scrape:shareholders
+
+      - name: Scrape KSEI investor types
+        id: ksei
+        if: (success() || failure()) && steps.decide.outputs.ksei == 'true'
+        run: npm run scrape:ksei
+
+      - name: Write job summary
+        if: success() || failure()
+        run: |
+          {
+            echo "| Source | Outcome |"
+            echo "|---|---|"
+            echo "| IDX prices | ${{ steps.idx.outcome }} |"
+            echo "| IDX indices | ${{ steps.indices.outcome }} |"
+            echo "| Yahoo history | ${{ steps.yahoo.outcome }} |"
+            echo "| Financial reports | ${{ steps.financials.outcome }} |"
+            echo "| Shareholders | ${{ steps.shareholders.outcome }} |"
+            echo "| KSEI investor types | ${{ steps.ksei.outcome }} |"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       # A scraper exits non-zero when its source fails. Still save what the other steps fetched;
       # the failed days are retried on the next run.
