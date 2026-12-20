@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
-import { HttpError, createTextFetcher, mergeRowsByDate, reportFailures, stopAfterForbidden, withRetries } from './lib.js';
+import { HttpError, clearPendingRange, createTextFetcher, mergeRowsByDate, readPendingRange, reportFailures, stopAfterForbidden, withRetries, writePendingRange } from './lib.js';
 
 const forbidden = () => new HttpError('https://example.test', 403, 'Forbidden');
 
@@ -93,6 +96,25 @@ test('a new row replaces the stored row of its date, keeps older rows, and never
   const added = [['2026-01-03', '4', ''], ['2026-01-02', '2', 'y']];
 
   assert.deepEqual(mergeRowsByDate(stored, added), [['2026-01-01', '1', 'x'], ['2026-01-02', '2', 'y'], ['2026-01-03', '4', 'z']]);
+});
+
+test('a pending date range stays on disk until explicitly cleared', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pending-range-test-'));
+  const file = path.join(dir, 'state', 'idx.json');
+
+  try {
+    assert.equal(await readPendingRange(file), null);
+
+    await writePendingRange(file, { from: '2026-01-02' });
+
+    assert.deepEqual(await readPendingRange(file), { from: '2026-01-02' });
+
+    await clearPendingRange(file);
+
+    assert.equal(await readPendingRange(file), null);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
 });
 
 test('an error marked as not retryable is thrown at once', async () => {

@@ -63,6 +63,32 @@ export const writeFileAtomic = async (file, text) => {
   await fs.rename(temporaryFile, file);
 };
 
+export const readPendingRange = async (file) => {
+  try {
+    const range = JSON.parse(await fs.readFile(file, 'utf8'));
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(range?.from ?? '')) {
+      throw new Error(`Pending range in ${file} has an invalid start date`);
+    }
+
+    return range;
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      return null;
+    }
+
+    throw error;
+  }
+};
+
+export const writePendingRange = async (file, range) => {
+  await writeFileAtomic(file, `${JSON.stringify(range)}\n`);
+};
+
+export const clearPendingRange = async (file) => {
+  await fs.rm(file, { force: true });
+};
+
 // Reads the files of a zip with node:zlib; handles stored and deflate entries.
 export const unzipText = (buffer) => {
   const endOffset = buffer.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));

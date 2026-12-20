@@ -22,7 +22,13 @@ const round = (value, digits) => Number(value.toFixed(digits));
 // Yahoo stamps each IDX day at 09:00 WIB (02:00 UTC); adding the +7h exchange offset gives the trading date.
 export const toWibDate = (timestampSeconds) => new Date((timestampSeconds + WIB_OFFSET_SECONDS) * 1000).toISOString().slice(0, 10);
 
-export class UnknownCodeError extends Error {}
+export class UnknownCodeError extends Error {
+  constructor(message) {
+    super(message);
+    this.retryable = false;
+  }
+}
+
 
 const getResult = (json) => {
   const error = json?.chart?.error;
@@ -70,7 +76,13 @@ export const parseYahooPrices = (json) => {
     byDate.set(toWibDate(timestamps[i]), [toWibDate(timestamps[i]), open, high, low, String(round(close, 4)), adjusted, volume]);
   }
 
-  return [...byDate.values()].sort((a, b) => a[0].localeCompare(b[0]));
+  const rows = [...byDate.values()].sort((a, b) => a[0].localeCompare(b[0]));
+
+  if (rows.length === 0) {
+    throw new Error('Yahoo Finance answer has no daily price rows');
+  }
+
+  return rows;
 };
 
 export const parseYahooDividends = (json) => {
@@ -120,8 +132,24 @@ const fetchChart = (code, nowSeconds) => {
   });
 };
 
-const mergeIntoFile = async (file, header, newRows) => {
-  const merged = mergeRowsByDate(await readCsvRows(file), newRows);
+const mergeYahooDividends = (storedRows, newRows) => {
+  const rowsByDate = new Map(storedRows.map((row) => [row[0], row]));
+
+  for (const row of newRows) {
+    const stored = rowsByDate.get(row[0]);
+
+    if (stored?.[3]?.toLowerCase() === 'idx') {
+      continue;
+    }
+
+    rowsByDate.set(row[0], stored ? row.map((value, index) => (value === '' ? stored[index] ?? '' : value)) : row);
+  }
+
+  return [...rowsByDate.values()].sort((a, b) => a[0].localeCompare(b[0]));
+};
+
+const mergeIntoFile = async (file, header, newRows, merge = mergeRowsByDate) => {
+  const merged = merge(await readCsvRows(file), newRows);
 
   await fs.mkdir(path.dirname(file), { recursive: true });
   await writeFileAtomic(file, toCsv(header, merged));
@@ -136,7 +164,7 @@ export const storeChart = async (json, code, dataDir = DATA_DIR) => {
   await mergeIntoFile(path.join(dataDir, 'yahoo', 'prices', `${code}.csv`), PRICE_HEADER, prices);
 
   if (dividends.length > 0) {
-    await mergeIntoFile(path.join(dataDir, 'corporate-actions', 'dividends', `${code}.csv`), DIVIDEND_HEADER, dividends);
+    await mergeIntoFile(path.join(dataDir, 'corporate-actions', 'dividends', `${code}.csv`), DIVIDEND_HEADER, dividends, mergeYahooDividends);
   }
 
   if (splits.length > 0) {

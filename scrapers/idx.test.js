@@ -8,6 +8,7 @@ import {
   BlockedError,
   datesToFetch,
   fetchPrices,
+  isCurrentSummaryDate,
   mergeMasterList,
   parsePrices,
   parseProfiles,
@@ -105,16 +106,57 @@ test('a blocked master list leaves stocks.csv unchanged', async () => {
   assert.equal(await fs.readFile(file, 'utf8'), before);
 });
 
-test('a share missing from the new list stays with status delisted', async () => {
+test('a stored active share omitted from both master endpoints stays active without delisting evidence', async () => {
+  const securities = parseSecurities(await fixture('idx-securities.json'));
+  const profiles = parseProfiles(await fixture('idx-profiles.json'));
+  const gotom = ['GOTOM', 'MVS GoTo Gojek Tokopedia Tbk.', '', '', '', '', '', '', '50571730000', 'active', '', ''];
+  const rows = mergeMasterList([gotom], securities, profiles);
+
+  assert.equal(rows.find((row) => row[0] === 'GOTOM')[9], 'active');
+});
+
+test('a missing stored share is delisted only after a current trading summary is available', async () => {
+  const securities = parseSecurities(await fixture('idx-securities.json'));
+  const profiles = parseProfiles(await fixture('idx-profiles.json'));
+  const gotom = ['GOTOM', 'MVS GoTo Gojek Tokopedia Tbk.', '', '', '', '', '', '', '50571730000', 'active', '', ''];
+  const noSummary = mergeMasterList([gotom], securities, profiles);
+  const currentSummary = new Map([['BBCA', { active: true }]]);
+  const withSummary = mergeMasterList([gotom], securities, profiles, currentSummary);
+
+  assert.equal(noSummary.find((row) => row[0] === 'GOTOM')[9], 'active');
+  assert.equal(withSummary.find((row) => row[0] === 'GOTOM')[9], 'delisted');
+});
+
+test('an explicit IDX delisting date marks a stored share delisted', async () => {
+  const dir = await makeDir();
+  const stocksFile = path.join(dir, 'stocks.csv');
+  const header = 'code,name,sector,sub_sector,industry,sub_industry,board,listing_date,listed_shares,status,delisting_date,website';
+
+  await fs.writeFile(stocksFile, `${header}\nOLDX,Old Tbk.,,,,,,2000-01-01,1000,active,,\n`);
+
+  await reconcileMasterListFromSummary({
+    metaByCode: new Map([['OLDX', { name: 'Old Tbk.', listedShares: '1000', delistingDate: '2023-05-10', active: false }]]),
+    stocksFile,
+  });
+
+  const row = (await fs.readFile(stocksFile, 'utf8')).trim().split('\n')[1].split(',');
+
+  assert.equal(row[9], 'delisted');
+  assert.equal(row[10], '2023-05-10');
+});
+
+test('a share with an IDX delisting date stays in the master list as delisted', async () => {
   const securities = parseSecurities(await fixture('idx-securities.json'));
   const profiles = parseProfiles(await fixture('idx-profiles.json'));
   const old = ['ZZZZ', 'Old Tbk.', 'Energi', 'Coal', 'Coal', 'Coal', 'Utama', '2000-01-01', '1000', 'active', '', ''];
-  const rows = mergeMasterList([old], securities, profiles);
+  const delisted = new Map([['ZZZZ', { name: 'Old Tbk.', delistingDate: '2023-05-10', active: false }]]);
+  const rows = mergeMasterList([old], securities, profiles, delisted);
   const zzzz = rows.find((row) => row[0] === 'ZZZZ');
 
   assert.equal(rows.length, 4);
   assert.equal(zzzz[1], 'Old Tbk.');
   assert.equal(zzzz[9], 'delisted');
+  assert.equal(zzzz[10], '2023-05-10');
   assert.equal(rows.find((row) => row[0] === 'BBCA')[9], 'active');
 });
 
@@ -145,9 +187,22 @@ test('stock-codes adds new codes with today and never removes a row', async () =
   assert.ok(text.includes('GONE,2020-01-01,'));
 });
 
-test('the default run starts after the newest stored day, capped at 15 days, and skips weekends', () => {
-  assert.deepEqual(datesToFetch({ newestStored: '2026-12-17', today: '2026-12-21' }), ['2026-12-18', '2026-12-21']);
-  assert.equal(datesToFetch({ newestStored: '2026-01-01', today: '2026-12-21' }).length, 11);
+test('only recent daily-run summary dates can change the current master list', () => {
+  assert.equal(isCurrentSummaryDate({ date: '2026-12-18', today: '2026-12-21', backfill: true }), false);
+  assert.equal(isCurrentSummaryDate({ date: '2026-12-18', today: '2026-12-21', backfill: false }), true);
+  assert.equal(isCurrentSummaryDate({ date: '2026-12-18', today: '2026-12-21', backfill: false, hasFailures: true }), false);
+  assert.equal(isCurrentSummaryDate({ date: '2026-11-30', today: '2026-12-21', backfill: false }), false);
+});
+
+test('the daily run overlaps recent dates to retry gaps and catches up stale data in 15-day chunks', () => {
+  const recent = datesToFetch({ newestStored: '2026-12-17', today: '2026-12-21' });
+  const stale = datesToFetch({ newestStored: '2026-01-01', today: '2026-12-21' });
+
+  assert.equal(recent[0], '2026-12-07');
+  assert.ok(recent.includes('2026-12-17'));
+  assert.equal(stale[0], '2026-01-02');
+  assert.equal(stale.at(-1), '2026-01-16');
+  assert.equal(stale.length, 11);
   assert.equal(datesToFetch({ newestStored: null, today: '2026-12-21' }).length, 5);
   assert.deepEqual(datesToFetch({ from: '2026-12-17', to: '2026-12-18', today: '2026-12-21' }), ['2026-12-17', '2026-12-18']);
 });

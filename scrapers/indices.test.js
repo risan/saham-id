@@ -33,9 +33,9 @@ test('listDates skips weekends', () => {
   assert.deepEqual(listDates('2026-12-17', '2026-12-21'), ['2026-12-17', '2026-12-18', '2026-12-21']);
 });
 
-test('chooseRange starts the day after the newest stored date and caps at 15 days', () => {
-  assert.deepEqual(chooseRange({ newestStored: '2026-12-18', today: '2026-12-20' }), { from: '2026-12-19', to: '2026-12-20' });
-  assert.equal(chooseRange({ newestStored: '2026-01-01', today: '2026-12-20' }).from, '2026-12-06');
+test('chooseRange retries recent gaps and catches up stale data in 15-day chunks', () => {
+  assert.deepEqual(chooseRange({ newestStored: '2026-12-18', today: '2026-12-20' }), { from: '2026-12-06', to: '2026-12-20' });
+  assert.deepEqual(chooseRange({ newestStored: '2026-01-01', today: '2026-12-20' }), { from: '2026-01-02', to: '2026-01-16' });
   assert.equal(chooseRange({ today: '2026-12-20' }).from, '2026-12-14');
   assert.equal(chooseRange({ backfillFrom: '2026-11-01', today: '2026-12-20' }).from, '2026-11-01');
   assert.deepEqual(chooseRange({ backfillFrom: '2020-01-02', backfillTo: '2020-12-31', today: '2026-12-20' }), { from: '2020-01-02', to: '2020-12-31' });

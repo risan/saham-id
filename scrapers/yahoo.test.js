@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { parseYahooDividends, parseYahooPrices, parseYahooSplits, storeChart, toWibDate } from './yahoo.js';
+import { UnknownCodeError, parseYahooDividends, parseYahooPrices, parseYahooSplits, storeChart, toWibDate } from './yahoo.js';
 
 const fixture = JSON.parse(await fs.readFile(path.join(import.meta.dirname, 'fixtures', 'yahoo-bbca.json'), 'utf8'));
 
@@ -26,8 +26,56 @@ test('parseYahooSplits and parseYahooDividends read the events', () => {
   assert.deepEqual(parseYahooDividends(fixture), [['2021-11-17', '25', 'IDR', 'yahoo'], ['2022-03-28', '120', 'IDR', 'yahoo']]);
 });
 
+test('an unknown Yahoo ticker is marked as a non-retryable skip', () => {
+  const error = new UnknownCodeError('XYZ is not on Yahoo Finance');
+
+  assert.equal(error.retryable, false);
+});
+
 test('a Not Found answer throws', () => {
   assert.throws(() => parseYahooPrices({ chart: { result: null, error: { code: 'Not Found', description: 'No data found' } } }), /No data found/);
+});
+
+test('an empty chart is a failed answer and leaves existing data unchanged', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'yahoo-test-'));
+  const emptyChart = {
+    chart: {
+      result: [{ timestamp: [], indicators: { quote: [{ close: [] }], adjclose: [{ adjclose: [] }] } }],
+      error: null,
+    },
+  };
+
+  try {
+    await storeChart(fixture, 'BBCA', dir);
+
+    const files = [
+      path.join(dir, 'yahoo', 'prices', 'BBCA.csv'),
+      path.join(dir, 'corporate-actions', 'dividends', 'BBCA.csv'),
+      path.join(dir, 'corporate-actions', 'splits', 'BBCA.csv'),
+    ];
+    const before = await Promise.all(files.map((file) => fs.readFile(file, 'utf8')));
+
+    await assert.rejects(storeChart(emptyChart, 'BBCA', dir), /no daily price rows/);
+    assert.deepEqual(await Promise.all(files.map((file) => fs.readFile(file, 'utf8'))), before);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('Yahoo updates keep an IDX dividend on the same ex-date', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'yahoo-test-'));
+  const dividendsFile = path.join(dir, 'corporate-actions', 'dividends', 'BBCA.csv');
+
+  try {
+    await fs.mkdir(path.dirname(dividendsFile), { recursive: true });
+    await fs.writeFile(dividendsFile, 'ex_date,amount,currency,source\n2021-11-17,35,IDR,idx\n');
+
+    await storeChart(fixture, 'BBCA', dir);
+
+    assert.match(await fs.readFile(dividendsFile, 'utf8'), /2021-11-17,35,IDR,idx/);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
 });
 
 test('storeChart writes the three files and a bad answer leaves them unchanged', async () => {

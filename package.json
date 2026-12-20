@@ -14,7 +14,7 @@
     "scrape:shareholders": "node scrapers/shareholders.js",
     "scrape:ksei": "node scrapers/ksei.js",
     "pretest": "paraglide-js compile --project ./project.inlang --outdir ./src/paraglide --strategy globalVariable baseLocale --silent",
-    "test": "node --test --test-reporter=spec \"scrapers/*.test.js\" \"scripts/*.test.js\" \"src/lib/*.test.js\"",
+    "test": "node --test --test-concurrency=2 --test-reporter=spec \"scrapers/*.test.js\" \"scripts/*.test.js\" \"src/lib/*.test.js\"",
     "dev": "astro dev",
     "build": "astro build && node scripts/check-dist.js",
     "preview": "wrangler dev"

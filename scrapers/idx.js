@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { HttpError, createTextFetcher, mergeRowsByDate, readCsvRows, toCsv, writeFileAtomic } from './lib.js';
+import { HttpError, clearPendingRange, createTextFetcher, mergeRowsByDate, readCsvRows, readPendingRange, toCsv, writeFileAtomic, writePendingRange } from './lib.js';
 
 const SECURITIES_URL = 'https://www.idx.id/primary/StockData/GetSecuritiesStock?start=0&length=9999&code=&sector=&board=';
 const PROFILES_URL = 'https://www.idx.id/primary/ListedCompany/GetCompanyProfiles?start=0&length=9999';
@@ -10,6 +10,7 @@ const DATA_DIR = 'data/idx';
 const STOCKS_FILE = `${DATA_DIR}/stocks.csv`;
 const PRICES_DIR = `${DATA_DIR}/prices`;
 const CODES_FILE = 'data/stock-codes.csv';
+const PENDING_FILE = path.join(import.meta.dirname, '..', '.scrape-state', 'idx.json');
 
 export const STOCKS_HEADER = 'code,name,sector,sub_sector,industry,sub_industry,board,listing_date,listed_shares,status,delisting_date,website';
 export const PRICES_HEADER = 'date,open,high,low,close,previous,change,volume,value,frequency,foreign_buy,foreign_sell,listed_shares,tradable_shares,bid,offer,non_regular_volume,non_regular_value';
@@ -116,6 +117,10 @@ export const mergeMasterList = (storedRows, securities, profiles, summaryMetaByC
     const stored = storedByCode.get(code) ?? [];
 
     if (!activeCodes.has(code)) {
+      const delistingDate = summary.delistingDate || stored[10] || '';
+      const hasSummaryData = summaryMetaByCode.size > 0;
+      const status = delistingDate ? 'delisted' : hasSummaryData ? 'delisted' : stored[9] || 'delisted';
+
       rows.push([
         code,
         stored[1] || summary.name || '',
@@ -126,8 +131,8 @@ export const mergeMasterList = (storedRows, securities, profiles, summaryMetaByC
         stored[6] || '',
         stored[7] || '',
         stored[8] || summary.listedShares || '',
-        'delisted',
-        summary.delistingDate || stored[10] || '',
+        status,
+        delistingDate,
         stored[11] || '',
       ]);
       continue;
@@ -149,9 +154,14 @@ export const mergeMasterList = (storedRows, securities, profiles, summaryMetaByC
     ]);
   }
 
+  // Some listed share classes only appear in the daily summary, so omission alone does not prove delisting.
   for (const stored of storedRows) {
     if (!allCodes.has(stored[0])) {
-      rows.push([...stored.slice(0, 9), 'delisted', stored[10] ?? '', stored[11] ?? '']);
+      const delistingDate = stored[10] ?? '';
+      const hasSummaryData = summaryMetaByCode.size > 0;
+      const status = delistingDate ? 'delisted' : hasSummaryData ? 'delisted' : stored[9] || 'active';
+
+      rows.push([...stored.slice(0, 9), status, delistingDate, stored[11] ?? '']);
     }
   }
 
@@ -162,6 +172,8 @@ export const addDays = (isoDate, days) => new Date(Date.parse(isoDate) + days * 
 
 export const jakartaToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
 
+export const isCurrentSummaryDate = ({ date, today, backfill, hasFailures = false }) => Boolean(!backfill && !hasFailures && date && date >= addDays(today, 1 - MAX_DAYS));
+
 const isWeekend = (isoDate) => [0, 6].includes(new Date(`${isoDate}T00:00:00Z`).getUTCDay());
 
 export const datesToFetch = ({ newestStored, today, from, to }) => {
@@ -171,11 +183,17 @@ export const datesToFetch = ({ newestStored, today, from, to }) => {
   if (from) {
     first = from;
   } else if (newestStored) {
-    first = addDays(newestStored, 1);
-
+    const next = addDays(newestStored, 1);
     const earliestAllowed = addDays(today, 1 - MAX_DAYS);
 
-    if (first < earliestAllowed) {
+    if (next < earliestAllowed) {
+      first = next;
+      const chunkEnd = addDays(first, MAX_DAYS - 1);
+
+      if (chunkEnd < last) {
+        last = chunkEnd;
+      }
+    } else {
       first = earliestAllowed;
     }
   } else {
@@ -226,7 +244,7 @@ const createFetcher = () => createTextFetcher({
   delayMs: 300,
 });
 
-export const updateMasterList = async ({ fetchText, stocksFile = STOCKS_FILE }) => {
+export const updateMasterList = async ({ fetchText, stocksFile = STOCKS_FILE, summaryMetaByCode = new Map() }) => {
   const securities = parseSecurities(await fetchText(SECURITIES_URL));
   const profiles = parseProfiles(await fetchText(PROFILES_URL));
 
@@ -234,7 +252,7 @@ export const updateMasterList = async ({ fetchText, stocksFile = STOCKS_FILE }) 
     throw new BlockedError('IDX answered an empty master list');
   }
 
-  const rows = mergeMasterList(await readCsvRows(stocksFile), securities, profiles);
+  const rows = mergeMasterList(await readCsvRows(stocksFile), securities, profiles, summaryMetaByCode);
 
   await fs.mkdir(path.dirname(stocksFile), { recursive: true });
   await writeFileAtomic(stocksFile, toCsv(STOCKS_HEADER.split(','), rows));
@@ -328,7 +346,8 @@ export const reconcileMasterListFromSummary = async ({ metaByCode, isNewestDayCu
         updated = true;
       }
 
-      if (next[9] === 'delisted' && !next[10] && meta.delistingDate) {
+      if (!meta.active && meta.delistingDate && (next[9] !== 'delisted' || next[10] !== meta.delistingDate)) {
+        next[9] = 'delisted';
         next[10] = meta.delistingDate;
         updated = true;
       }
@@ -406,9 +425,82 @@ const main = async () => {
   const { fetchText } = createFetcher();
   const today = jakartaToday();
   const backfill = process.argv.includes('--backfill');
+  const from = backfill ? readOption('--from') : undefined;
+  const to = backfill ? readOption('--to') : undefined;
+
+  if (backfill && !/^\d{4}-\d{2}-\d{2}$/.test(from ?? '')) {
+    throw new Error('--backfill needs --from YYYY-MM-DD');
+  }
+
+  if (to && !/^\d{4}-\d{2}-\d{2}$/.test(to)) {
+    throw new Error('--to needs YYYY-MM-DD');
+  }
+
+  const newestStored = await readNewestStoredDate(PRICES_DIR);
+  let pendingRange = backfill ? null : await readPendingRange(PENDING_FILE);
+  const earliestRecentDate = addDays(today, 1 - MAX_DAYS);
+  const nextMissingDate = newestStored ? addDays(newestStored, 1) : null;
+
+  if (!backfill && !pendingRange && nextMissingDate && nextMissingDate < earliestRecentDate) {
+    pendingRange = { from: nextMissingDate };
+    await writePendingRange(PENDING_FILE, pendingRange);
+  }
+
+  const runRange = async (dates) => {
+    const result = await fetchPrices({ fetchText, dates });
+
+    await storePrices(result.rowsByCode);
+    await updateCodes(result.rowsByCode.keys(), today);
+
+    return result;
+  };
+  const failures = [];
+  const changedCodes = new Set();
+
+  if (pendingRange) {
+    const chunkEnd = addDays(pendingRange.from, MAX_DAYS - 1);
+    const chunkTo = chunkEnd < today ? chunkEnd : today;
+    const catchupDates = datesToFetch({ from: pendingRange.from, to: chunkTo, today });
+    const catchup = await runRange(catchupDates);
+
+    for (const code of catchup.rowsByCode.keys()) {
+      changedCodes.add(code);
+    }
+
+    failures.push(...catchup.failures);
+
+    if (catchup.failures.length === 0) {
+      if (chunkTo < today) {
+        await writePendingRange(PENDING_FILE, { from: addDays(chunkTo, 1) });
+      } else {
+        await clearPendingRange(PENDING_FILE);
+      }
+    }
+  }
+
+  const dates = backfill
+    ? datesToFetch({ newestStored: null, today, from, to })
+    : pendingRange
+      ? datesToFetch({ from: earliestRecentDate, to: today, today })
+      : datesToFetch({ newestStored, today });
+  const current = await runRange(dates);
+
+  for (const code of current.rowsByCode.keys()) {
+    changedCodes.add(code);
+  }
+
+  failures.push(...current.failures);
+
+  const summaryIsCurrent = isCurrentSummaryDate({
+    date: current.newestAnsweredDate,
+    today,
+    backfill,
+    hasFailures: current.failures.length > 0,
+  });
 
   try {
-    const codes = await updateMasterList({ fetchText });
+    const summaryMetaByCode = summaryIsCurrent ? current.metaByCode : new Map();
+    const codes = await updateMasterList({ fetchText, summaryMetaByCode });
 
     await updateCodes(codes, today);
     console.log(`Master list: ${codes.length} shares`);
@@ -417,19 +509,10 @@ const main = async () => {
     process.exitCode = 1;
   }
 
-  const from = backfill ? readOption('--from') : undefined;
-  const to = backfill ? readOption('--to') : undefined;
-  const newestStored = await readNewestStoredDate(PRICES_DIR);
-  const dates = datesToFetch({ newestStored: backfill ? null : newestStored, today, from, to });
-  const { rowsByCode, metaByCode, failures, newestAnsweredDate } = await fetchPrices({ fetchText, dates });
+  const isNewestDayCurrent = Boolean(summaryIsCurrent && (!newestStored || current.newestAnsweredDate >= newestStored));
+  const reconciled = await reconcileMasterListFromSummary({ metaByCode: current.metaByCode, isNewestDayCurrent });
 
-  await storePrices(rowsByCode);
-  await updateCodes(rowsByCode.keys(), today);
-
-  const isNewestDayCurrent = Boolean(newestAnsweredDate && (!newestStored || newestAnsweredDate >= newestStored));
-  const reconciled = await reconcileMasterListFromSummary({ metaByCode, isNewestDayCurrent });
-
-  console.log(`Prices: ${dates.length} days asked, ${rowsByCode.size} shares updated, ${reconciled} master rows reconciled`);
+  console.log(`Prices: ${changedCodes.size} shares updated; asked ${dates.length} recent days${pendingRange ? ` plus ${pendingRange.from} catch-up days` : ''}; ${reconciled} master rows reconciled`);
 
   for (const failure of failures) {
     console.log(`::warning::IDX prices not updated, ${failure}`);

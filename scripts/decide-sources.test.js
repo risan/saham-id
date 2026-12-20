@@ -1,12 +1,28 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import test from 'node:test';
+
+const scrapeWorkflow = await fs.readFile(new URL('../.github/workflows/scrape.yml', import.meta.url), 'utf8');
+const homeFetchScript = await fs.readFile(new URL('./home-fetch.sh', import.meta.url), 'utf8');
+const ciWorkflow = await fs.readFile(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
 
 const decide = (requested = 'all', date = '2026-12-16') => {
   const output = execFileSync('sh', ['scripts/decide-sources.sh', requested, date], { encoding: 'utf8' });
 
   return Object.fromEntries(output.trim().split('\n').map((line) => line.split('=')));
 };
+
+test('daily and home scrapers require explicit data-fetch enablement', () => {
+  assert.match(scrapeWorkflow, /jobs:\n  scrape:\n    if: vars\.DATA_FETCH_ENABLED == 'true'/);
+  assert.match(homeFetchScript, /if \[ "\$\{DATA_FETCH_ENABLED:-\}" != "true" \]; then/);
+  assert.match(homeFetchScript, /git diff --cached --quiet/);
+  assert.match(homeFetchScript, /if ! git add data\/idx data\/indices data\/stock-codes\.csv; then/);
+  assert.match(homeFetchScript, /git add \.scrape-state/);
+  assert.match(scrapeWorkflow, /git add \.scrape-state/);
+  assert.match(ciWorkflow, /if: github\.event_name == 'pull_request' && github\.event\.pull_request\.head\.repo\.full_name == github\.repository && github\.event\.pull_request\.head\.ref == 'feat\/first-build'/);
+  assert.match(ciWorkflow, /https:\/\/www\.idx\.id\/primary\/StockData\/GetSecuritiesStock/);
+});
 
 test('weekday run enables daily sources only', () => {
   // 2026-12-16 is a Wednesday.
