@@ -1,4 +1,5 @@
 import path from 'node:path';
+import fs from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import {
   HttpError,
@@ -14,6 +15,7 @@ import {
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PAGE_URL = 'https://web.ksei.co.id/archive_download/holding_composition';
 const OUT_DIR = path.join(ROOT, 'data', 'shareholders', 'investor-types');
+const STATE_DIR = path.join(ROOT, '.scrape-state', 'ksei');
 const USER_AGENT = 'Mozilla/5.0 (X11; Linux x86_64) saham-id-scraper';
 const SOURCE = 'KSEI';
 const DELAY_MS = 500;
@@ -150,23 +152,25 @@ const storeRows = async (rowsByCode, outDir = OUT_DIR) => {
   }
 };
 
-const main = async () => {
-  const force = process.argv.includes('--force');
-  const html = await fetchText(PAGE_URL);
-  const links = parseZipLinks(html);
+// A month is complete only after every company's file has been written. A single company's
+// date cannot prove completion because a previous run may have stopped halfway through.
+export const scrapeArchives = async (links, { force = false, outDir = OUT_DIR, stateDir = STATE_DIR, loadArchive = fetchBuffer } = {}) => {
+  for (const url of links) {
+    const date = urlDate(url);
+    const marker = path.join(stateDir, `${date}.json`);
 
-  if (links.length === 0) {
-    throw new Error('No BalanceposEfek zip links found on KSEI page');
-  }
+    if (!force) {
+      try {
+        await fs.access(marker);
+        continue;
+      } catch (error) {
+        if (error.code !== 'ENOENT') {
+          throw error;
+        }
+      }
+    }
 
-  const storedBbca = await readCsvRows(path.join(OUT_DIR, 'BBCA.csv'));
-  const storedDates = new Set(storedBbca.map((row) => row[0]));
-  const pending = force ? links : links.filter((url) => !storedDates.has(urlDate(url)));
-
-  console.log(`ksei: ${links.length} monthly files found, ${pending.length} to fetch`);
-
-  for (const url of pending) {
-    const files = unzipText(await fetchBuffer(url));
+    const files = unzipText(await loadArchive(url));
     const txt = files.find((file) => /\.txt$/i.test(file.name)) ?? files[0];
 
     if (!txt) {
@@ -175,9 +179,22 @@ const main = async () => {
 
     const rowsByCode = parseBalanceposText(txt.text);
 
-    await storeRows(rowsByCode, OUT_DIR);
-    console.log(`ksei: ${urlDate(url)} -> ${rowsByCode.size} equity codes`);
+    await storeRows(rowsByCode, outDir);
+    await writeFileAtomic(marker, `${JSON.stringify({ date, companies: rowsByCode.size })}\n`);
+    console.log(`ksei: ${date} -> ${rowsByCode.size} equity codes`);
   }
+};
+
+const main = async () => {
+  const html = await fetchText(PAGE_URL);
+  const links = parseZipLinks(html);
+
+  if (links.length === 0) {
+    throw new Error('No BalanceposEfek zip links found on KSEI page');
+  }
+
+  console.log(`ksei: ${links.length} monthly files found`);
+  await scrapeArchives(links, { force: process.argv.includes('--force') });
 };
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

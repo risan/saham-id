@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import test from 'node:test';
-import { HEADER, parseBalanceposText, parseZipLinks } from './ksei.js';
+import os from 'node:os';
+import path from 'node:path';
+import { zipSync, strToU8 } from 'fflate';
+import { HEADER, parseBalanceposText, parseZipLinks, scrapeArchives } from './ksei.js';
 
 const fixture = await fs.readFile(new URL('./fixtures/ksei-balancepos.txt', import.meta.url), 'utf8');
 
@@ -36,4 +39,37 @@ test('parseBalanceposText parses EQUITY rows into ISO-dated investor-type column
 
 test('parseBalanceposText rejects an answer with no equity rows', () => {
   assert.throws(() => parseBalanceposText('date|code|type\n'), /no equity rows/);
+});
+
+test('an interrupted monthly import retries all companies before marking the archive complete', async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ksei-retry-'));
+
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+
+  const outDir = path.join(root, 'data');
+  const stateDir = path.join(root, 'state');
+  const blockedFile = path.join(outDir, 'ZZZZ.csv');
+  const equityRow = fixture.split(/\r?\n/).find((line) => line.includes('|BBCA|'));
+  const archive = Buffer.from(zipSync({ 'holdings.txt': strToU8(`${fixture}\n${equityRow.replace('|BBCA|', '|ZZZZ|')}\n`) }));
+  let requests = 0;
+  const options = {
+    outDir,
+    stateDir,
+    loadArchive: async () => {
+      requests++;
+
+      return archive;
+    },
+  };
+  const links = ['https://web.ksei.co.id/Download/BalanceposEfek20261130.zip'];
+
+  await fs.mkdir(blockedFile, { recursive: true });
+  await assert.rejects(scrapeArchives(links, options));
+  assert.match(await fs.readFile(path.join(outDir, 'BBCA.csv'), 'utf8'), /2026-11-30/);
+  await assert.rejects(fs.access(path.join(stateDir, '2026-11-30.json')));
+  await fs.rm(blockedFile, { recursive: true });
+  await scrapeArchives(links, options);
+  assert.match(await fs.readFile(blockedFile, 'utf8'), /2026-11-30/);
+  await scrapeArchives(links, options);
+  assert.equal(requests, 2);
 });
