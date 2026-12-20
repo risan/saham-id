@@ -1,0 +1,152 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { HttpError } from './lib.js';
+import {
+  BlockedError,
+  datesToFetch,
+  fetchPrices,
+  mergeMasterList,
+  parsePrices,
+  parseProfiles,
+  parseSecurities,
+  storePrices,
+  updateCodes,
+  updateMasterList,
+} from './idx.js';
+
+const fixture = (name) => fs.readFile(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
+
+const makeDir = () => fs.mkdtemp(path.join(os.tmpdir(), 'idx-test-'));
+
+const forbidden = () => new HttpError('https://www.idx.id/x', 403, 'Forbidden');
+
+test('the securities answer gives code, name, listing date, shares and board', async () => {
+  const securities = parseSecurities(await fixture('idx-securities.json'));
+  const bbca = securities.find((item) => item.code === 'BBCA');
+
+  assert.equal(securities.length, 3);
+  assert.equal(bbca.listingDate.length, 10);
+  assert.match(bbca.listedShares, /^\d+$/);
+  assert.ok(bbca.board);
+});
+
+test('the profile answer gives sector, sub-sector, industry and website', async () => {
+  const profiles = parseProfiles(await fixture('idx-profiles.json'));
+  const bbca = profiles.find((item) => item.code === 'BBCA');
+
+  assert.equal(profiles.length, 3);
+  assert.ok(bbca.sector);
+  assert.ok(bbca.subSector);
+  assert.ok(bbca.industry);
+});
+
+test('the summary answer gives one row of 18 columns per share, with plain numbers', async () => {
+  const [first] = parsePrices(await fixture('idx-summary.json'));
+
+  assert.equal(first.row.length, 18);
+  assert.match(first.row[0], /^\d{4}-\d{2}-\d{2}$/);
+  assert.ok(first.row.every((value) => !value.includes(',') && !value.includes('.0')));
+});
+
+test('an empty answer is a holiday: no rows', async () => {
+  assert.deepEqual(parsePrices(await fixture('idx-empty.json')), []);
+});
+
+test('HTML instead of JSON is a blocked answer', async () => {
+  assert.throws(() => parsePrices('<html>Just a moment</html>'), BlockedError);
+});
+
+test('a holiday writes no price file', async () => {
+  const dir = await makeDir();
+  const empty = await fixture('idx-empty.json');
+  const { rowsByCode, failures } = await fetchPrices({ fetchText: async () => empty, dates: ['2026-12-25'] });
+
+  await storePrices(rowsByCode, dir);
+
+  assert.deepEqual(failures, []);
+  assert.deepEqual(await fs.readdir(dir), []);
+});
+
+test('a 403 or an HTML page leaves stored price files unchanged', async () => {
+  const dir = await makeDir();
+  const summary = await fixture('idx-summary.json');
+  const first = await fetchPrices({ fetchText: async () => summary, dates: ['2026-12-18'] });
+
+  await storePrices(first.rowsByCode, dir);
+
+  const before = await fs.readFile(path.join(dir, 'BBCA.csv'), 'utf8');
+
+  for (const fetchText of [async () => { throw forbidden(); }, async () => '<html>blocked</html>']) {
+    const { rowsByCode, failures } = await fetchPrices({ fetchText, dates: ['2026-12-21'] });
+
+    await storePrices(rowsByCode, dir);
+
+    assert.equal(failures.length, 1);
+    assert.equal(await fs.readFile(path.join(dir, 'BBCA.csv'), 'utf8'), before);
+  }
+});
+
+test('a blocked master list leaves stocks.csv unchanged', async () => {
+  const dir = await makeDir();
+  const file = path.join(dir, 'stocks.csv');
+  const bodies = { securities: await fixture('idx-securities.json'), profiles: await fixture('idx-profiles.json') };
+
+  await updateMasterList({ fetchText: async (url) => (url.includes('Securities') ? bodies.securities : bodies.profiles), stocksFile: file });
+
+  const before = await fs.readFile(file, 'utf8');
+
+  await assert.rejects(updateMasterList({ fetchText: async () => '<html></html>', stocksFile: file }), BlockedError);
+  await assert.rejects(updateMasterList({ fetchText: async () => { throw forbidden(); }, stocksFile: file }), HttpError);
+
+  assert.equal(await fs.readFile(file, 'utf8'), before);
+});
+
+test('a share missing from the new list stays with status delisted', async () => {
+  const securities = parseSecurities(await fixture('idx-securities.json'));
+  const profiles = parseProfiles(await fixture('idx-profiles.json'));
+  const old = ['ZZZZ', 'Old Tbk.', 'Energi', 'Coal', 'Coal', 'Coal', 'Utama', '2000-01-01', '1000', 'active', '', ''];
+  const rows = mergeMasterList([old], securities, profiles);
+  const zzzz = rows.find((row) => row[0] === 'ZZZZ');
+
+  assert.equal(rows.length, 4);
+  assert.equal(zzzz[1], 'Old Tbk.');
+  assert.equal(zzzz[9], 'delisted');
+  assert.equal(rows.find((row) => row[0] === 'BBCA')[9], 'active');
+});
+
+test('new prices merge into a stored history without losing older days', async () => {
+  const dir = await makeDir();
+  const summary = await fixture('idx-summary.json');
+
+  await storePrices((await fetchPrices({ fetchText: async () => summary, dates: ['2026-12-18'] })).rowsByCode, dir);
+  await storePrices((await fetchPrices({ fetchText: async () => summary, dates: ['2026-12-18'] })).rowsByCode, dir);
+
+  const lines = (await fs.readFile(path.join(dir, 'BBCA.csv'), 'utf8')).trim().split('\n');
+
+  assert.equal(lines.length, 2);
+  assert.ok(lines[0].startsWith('date,open,high,low,close'));
+});
+
+test('stock-codes adds new codes with today and never removes a row', async () => {
+  const dir = await makeDir();
+  const file = path.join(dir, 'stock-codes.csv');
+
+  await fs.writeFile(file, 'code,first_published,current_code\nOLD,2020-01-01,NEW\nGONE,2020-01-01,\n');
+  await updateCodes(['BBCA', 'OLD'], '2026-12-20', file);
+
+  const text = await fs.readFile(file, 'utf8');
+
+  assert.ok(text.includes('BBCA,2026-12-20,BBCA'));
+  assert.ok(text.includes('OLD,2020-01-01,NEW'));
+  assert.ok(text.includes('GONE,2020-01-01,'));
+});
+
+test('the default run starts after the newest stored day, capped at 15 days, and skips weekends', () => {
+  assert.deepEqual(datesToFetch({ newestStored: '2026-12-17', today: '2026-12-21' }), ['2026-12-18', '2026-12-21']);
+  assert.equal(datesToFetch({ newestStored: '2026-01-01', today: '2026-12-21' }).length, 11);
+  assert.equal(datesToFetch({ newestStored: null, today: '2026-12-21' }).length, 5);
+  assert.deepEqual(datesToFetch({ from: '2026-12-17', to: '2026-12-18', today: '2026-12-21' }), ['2026-12-17', '2026-12-18']);
+});

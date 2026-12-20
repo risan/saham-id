@@ -1,0 +1,16 @@
+---
+import Base from '../../../layouts/Base.astro';
+import { localePaths } from '../../../lib/i18n.js';
+import * as m from '../../../paraglide/messages.js';
+
+export const getStaticPaths = () => localePaths();
+---
+
+<Base title={m.download_title()} section="download">
+  <h1 class="page-title">{m.download_title()}</h1>
+  <p class="lede">{m.download_lede()}</p>
+  <ul>
+    <li><a href="/csv/stocks.csv">{m.download_stocks()}</a></li>
+    <li><a href="/api/stocks.json">{m.download_json()}</a></li>
+  </ul>
+</Base>

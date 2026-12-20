@@ -1,0 +1,200 @@
+{
+ "chart": {
+  "result": [
+   {
+    "meta": {
+     "currency": "IDR",
+     "symbol": "BBCA.JK",
+     "exchangeName": "JKT",
+     "isCMEFuture": false,
+     "fullExchangeName": "Jakarta",
+     "instrumentType": "EQUITY",
+     "firstTradeDate": 1086660000,
+     "regularMarketTime": 1797585295,
+     "hasPrePostMarketData": false,
+     "gmtoffset": 25200,
+     "timezone": "WIB",
+     "exchangeTimezoneName": "Asia/Jakarta",
+     "regularMarketPrice": 5975,
+     "regularMarketChangePercent": 6.696,
+     "fulldayPrice": 5975,
+     "fulldayChange": 375,
+     "fulldayChangePercent": 6.696,
+     "fiftyTwoWeekHigh": 8175,
+     "fiftyTwoWeekLow": 4740,
+     "regularMarketDayHigh": 5975,
+     "regularMarketDayLow": 5650,
+     "regularMarketVolume": 187284500,
+     "longName": "PT Bank Central Asia Tbk",
+     "shortName": "Bank Central Asia Tbk",
+     "chartPreviousClose": 7000,
+     "priceHint": 2,
+     "currentTradingPeriod": {
+      "pre": {
+       "timezone": "WIB",
+       "end": 1797559200,
+       "start": 1797559200,
+       "gmtoffset": 25200
+      },
+      "regular": {
+       "timezone": "WIB",
+       "end": 1797585300,
+       "start": 1797559200,
+       "gmtoffset": 25200
+      },
+      "post": {
+       "timezone": "WIB",
+       "end": 1797585300,
+       "start": 1797585300,
+       "gmtoffset": 25200
+      }
+     },
+     "dataGranularity": "1d",
+     "range": "",
+     "validRanges": [
+      "1d",
+      "5d",
+      "1mo",
+      "3mo",
+      "6mo",
+      "1y",
+      "2y",
+      "5y",
+      "10y",
+      "ytd",
+      "max"
+     ]
+    },
+    "timestamp": [
+     1632967200,
+     1633053600,
+     1633312800,
+     1633399200,
+     1633485600,
+     1633572000,
+     1633658400,
+     1633917600,
+     1634004000,
+     1634090400,
+     1634176800,
+     1634263200
+    ],
+    "events": {
+     "dividends": {
+      "1637114400": {
+       "amount": 25,
+       "date": 1637114400
+      },
+      "1648432800": {
+       "amount": 120,
+       "date": 1648432800
+      }
+     },
+     "splits": {
+      "1634090400": {
+       "date": 1634090400,
+       "numerator": 5,
+       "denominator": 1,
+       "splitRatio": "5:1"
+      }
+     }
+    },
+    "indicators": {
+     "quote": [
+      {
+       "low": [
+        6595,
+        6710,
+        6740,
+        6860,
+        6970,
+        7080,
+        7175,
+        7230,
+        7245,
+        7400,
+        7600,
+        7450
+       ],
+       "high": [
+        7000,
+        6900,
+        6960,
+        6945,
+        7180,
+        7175,
+        7300,
+        7290,
+        7320,
+        8250,
+        7900,
+        7875
+       ],
+       "close": [
+        7000,
+        6760,
+        6960,
+        6945,
+        7180,
+        7160,
+        7290,
+        7255,
+        7320,
+        7525,
+        7750,
+        7650
+       ],
+       "volume": [
+        156848000,
+        103954500,
+        74719000,
+        54986500,
+        174312000,
+        107263500,
+        94643500,
+        47201000,
+        91067000,
+        210893300,
+        138811900,
+        142378200
+       ],
+       "open": [
+        6600,
+        6900,
+        6740,
+        6910,
+        6980,
+        7175,
+        7200,
+        7240,
+        7255,
+        7400,
+        7600,
+        7800
+       ]
+      }
+     ],
+     "adjclose": [
+      {
+       "adjclose": [
+        5920.939453125,
+        5717.93701171875,
+        5887.10595703125,
+        5874.41845703125,
+        6073.19189453125,
+        6056.2763671875,
+        6166.234375,
+        6136.6298828125,
+        6191.61083984375,
+        6365.01025390625,
+        6555.32666015625,
+        6470.7412109375
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "error": null
+ }
+}

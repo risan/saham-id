@@ -1,0 +1,150 @@
+---
+import Base from '../../layouts/Base.astro';
+import { allStocks, stockSummary } from '../../lib/data.js';
+import { localePaths, localizeHref } from '../../lib/i18n.js';
+import * as m from '../../paraglide/messages.js';
+
+export const getStaticPaths = () => localePaths();
+
+const locale = Astro.currentLocale ?? 'id';
+const stocks = allStocks().map(stockSummary);
+const sectors = [...new Set(stocks.map((stock) => stock.sector).filter(Boolean))].sort();
+const boards = [...new Set(stocks.map((stock) => stock.board).filter(Boolean))].sort();
+
+const COLUMNS = [
+  ['code', m.col_code(), 'text'],
+  ['name', m.col_name(), 'text'],
+  ['sector', m.col_sector(), 'text'],
+  ['board', m.col_board(), 'text'],
+  ['close', m.col_close(), 'number'],
+  ['change', m.col_change(), 'number'],
+  ['volume', m.col_volume(), 'number'],
+  ['value', m.col_value(), 'number'],
+  ['marketValue', m.col_market_value(), 'number'],
+  ['return1y', m.col_return_1y(), 'percent'],
+];
+
+const pageData = {
+  locale,
+  columns: COLUMNS,
+  stocks,
+  hrefBase: localizeHref('/saham/', locale),
+  rowsShown: m.rows_shown({ count: '{count}' }),
+};
+---
+
+<Base title="Saham ID" description={m.site_description()} section="stocks">
+  <h1 class="page-title">{m.home_title()}</h1>
+  <p class="lede">{m.home_lede()}</p>
+  <div class="toolbar">
+    <label class="search">
+      <span class="visually-hidden">{m.search_label()}</span>
+      <input id="q" type="search" placeholder={m.search_placeholder()} autocomplete="off" spellcheck="false" />
+    </label>
+    <label>
+      {m.filter_sector()}
+      <select id="sector">
+        <option value="">{m.filter_all()}</option>
+        {sectors.map((sector) => <option value={sector}>{sector}</option>)}
+      </select>
+    </label>
+    <label>
+      {m.filter_board()}
+      <select id="board">
+        <option value="">{m.filter_all()}</option>
+        {boards.map((board) => <option value={board}>{board}</option>)}
+      </select>
+    </label>
+    <button class="btn" id="export" type="button">{m.export_csv()}</button>
+    <span id="count" class="mono"></span>
+  </div>
+  <div class="table-wrap">
+    <table id="table">
+      <thead>
+        <tr>{COLUMNS.map(([key, label, kind]) => <th data-key={key} class={kind === 'text' ? '' : 'num'}><button type="button" class="sort">{label}</button></th>)}</tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <script id="page-data" type="application/json" set:html={JSON.stringify(pageData)} />
+  <script>
+    import { filterRows, sortRows, rowsToCsv, cellText } from '../../lib/explorer.js';
+
+    const data = JSON.parse(document.getElementById('page-data').textContent);
+    const state = { q: '', sector: '', board: '', key: 'code', dir: 1 };
+    const params = new URLSearchParams(location.search);
+
+    state.q = params.get('q') ?? '';
+    document.getElementById('q').value = state.q;
+
+    const tbody = document.querySelector('#table tbody');
+    let visible = [];
+
+    function render() {
+      visible = sortRows(filterRows(data.stocks, state), state.key, state.dir);
+      document.getElementById('count').textContent = data.rowsShown.replace('{count}', visible.length);
+      tbody.replaceChildren(
+        ...visible.slice(0, 1000).map((stock) => {
+          const row = document.createElement('tr');
+
+          for (const [key, , kind] of data.columns) {
+            const cell = document.createElement('td');
+
+            if (kind !== 'text') {
+              cell.className = 'num mono';
+            }
+
+            if (key === 'code') {
+              const link = document.createElement('a');
+
+              link.href = `${data.hrefBase}${stock.code}/`;
+              link.textContent = stock.code;
+              cell.append(link);
+            } else {
+              cell.textContent = cellText(stock[key], kind, data.locale);
+            }
+
+            row.append(cell);
+          }
+
+          return row;
+        }),
+      );
+    }
+
+    document.getElementById('q').addEventListener('input', (event) => {
+      state.q = event.target.value;
+      render();
+    });
+    document.getElementById('sector').addEventListener('change', (event) => {
+      state.sector = event.target.value;
+      render();
+    });
+    document.getElementById('board').addEventListener('change', (event) => {
+      state.board = event.target.value;
+      render();
+    });
+
+    for (const th of document.querySelectorAll('#table th')) {
+      th.addEventListener('click', () => {
+        const key = th.dataset.key;
+
+        state.dir = state.key === key ? -state.dir : 1;
+        state.key = key;
+        render();
+      });
+    }
+
+    document.getElementById('export').addEventListener('click', () => {
+      const url = URL.createObjectURL(new Blob([rowsToCsv(visible, data.columns.map(([key]) => key))], { type: 'text/csv' }));
+      const link = document.createElement('a');
+
+      link.href = url;
+      link.download = 'stocks.csv';
+      link.click();
+      URL.revokeObjectURL(url);
+    });
+
+    render();
+  </script>
+</Base>

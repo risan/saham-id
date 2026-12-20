@@ -1,0 +1,84 @@
+name: Scrape
+
+on:
+  schedule:
+    # Every day at 22:17 UTC, which is 05:17 the next day in Jakarta (UTC+7). Not on the hour: GitHub delays
+    # runs scheduled at the top of the hour by hours.
+    - cron: '17 22 * * *'
+  workflow_dispatch:
+    inputs:
+      sources:
+        description: Which source to scrape
+        type: choice
+        options:
+          - idx
+          - yahoo
+          - indices
+          - financials
+          - shareholders
+          - all
+        default: all
+
+permissions:
+  contents: write
+
+concurrency:
+  group: scrape
+  cancel-in-progress: false
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      # A scheduled run has no input, so it runs every source.
+      SOURCES: ${{ inputs.sources || 'all' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - name: Scrape IDX prices
+        if: (success() || failure()) && (env.SOURCES == 'idx' || env.SOURCES == 'all')
+        run: npm run scrape:idx
+
+      - name: Scrape Yahoo history
+        if: (success() || failure()) && (env.SOURCES == 'yahoo' || env.SOURCES == 'all')
+        run: npm run scrape:yahoo
+
+      - name: Scrape index levels
+        if: (success() || failure()) && (env.SOURCES == 'indices' || env.SOURCES == 'all')
+        run: npm run scrape:indices
+
+      - name: Scrape financial reports
+        if: (success() || failure()) && (env.SOURCES == 'financials' || env.SOURCES == 'all')
+        run: npm run scrape:financials
+
+      - name: Scrape shareholders
+        if: (success() || failure()) && (env.SOURCES == 'shareholders' || env.SOURCES == 'all')
+        run: npm run scrape:shareholders
+
+      # A scraper exits non-zero when its source fails. Still save what the other steps fetched;
+      # the failed days are retried on the next run.
+      - name: Commit and push changes
+        if: success() || failure()
+        run: |
+          if [ -z "$(git status --porcelain data)" ]; then
+            echo "No data changes."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git commit -m "Update data $(date -u +%F)"
+
+          # Someone may push to main while the scrape runs; rebase onto it instead of losing the data.
+          for attempt in 1 2 3; do
+            git pull --rebase origin "$GITHUB_REF_NAME" && git push && exit 0
+            sleep $((attempt * 10))
+          done
+
+          exit 1

@@ -2,7 +2,9 @@
   "name": "saham-id",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "scrape:idx": "node scrapers/idx.js",
     "scrape:idx:backfill": "node scrapers/idx.js --backfill",
@@ -10,9 +12,21 @@
     "scrape:indices": "node scrapers/indices.js",
     "scrape:financials": "node scrapers/financials.js",
     "scrape:shareholders": "node scrapers/shareholders.js",
-    "test": "node --test scrapers/*.test.js scripts/*.test.js",
+    "pretest": "paraglide-js compile --project ./project.inlang --outdir ./src/paraglide --strategy globalVariable baseLocale --silent",
+    "test": "node --test --test-reporter=spec \"scrapers/*.test.js\" \"scripts/*.test.js\" \"src/lib/*.test.js\"",
     "dev": "astro dev",
     "build": "astro build && node scripts/check-dist.js",
     "preview": "wrangler dev"
+  },
+  "dependencies": {
+    "@fontsource-variable/schibsted-grotesk": "^5.3.1",
+    "@fontsource/fragment-mono": "^5.3.1",
+    "@inlang/paraglide-js": "^2.29.3",
+    "astro": "^7.5.2",
+    "fflate": "^0.8.4",
+    "uplot": "^1.6.32"
+  },
+  "devDependencies": {
+    "wrangler": "^4.176.0"
   }
 }

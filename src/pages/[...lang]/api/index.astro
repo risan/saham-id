@@ -1,0 +1,22 @@
+---
+import Base from '../../../layouts/Base.astro';
+import { localePaths } from '../../../lib/i18n.js';
+import * as m from '../../../paraglide/messages.js';
+
+export const getStaticPaths = () => localePaths();
+
+const endpoints = [
+  ['/api/stocks.json', m.api_list()],
+  ['/api/stocks/CODE.json', m.api_stock()],
+  ['/csv/stocks.csv', m.api_csv()],
+];
+---
+
+<Base title={m.api_title()} section="api">
+  <h1 class="page-title">{m.api_title()}</h1>
+  <p class="lede">{m.api_lede()}</p>
+  <ul>
+    {endpoints.map(([path, text]) => <li><code>GET {path}</code><br />{text}</li>)}
+  </ul>
+  <p>{m.api_notes()}</p>
+</Base>

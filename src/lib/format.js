@@ -1,0 +1,39 @@
+import { intlLocale } from './i18n.js';
+
+const EN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const ID_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+export function formatDate(iso, locale) {
+  if (!iso) {
+    return '-';
+  }
+
+  const [year, month, day] = iso.split('-').map(Number);
+  const months = locale === 'en' ? EN_MONTHS : ID_MONTHS;
+
+  return `${day} ${months[month - 1]} ${year}`;
+}
+
+export function formatNumber(value, locale, digits = 0) {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return '-';
+  }
+
+  return new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(value);
+}
+
+export function formatCompact(value, locale) {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return '-';
+  }
+
+  return new Intl.NumberFormat(intlLocale(locale), { notation: 'compact', maximumFractionDigits: 1 }).format(value);
+}
+
+export function formatPercent(ratio, locale) {
+  if (ratio === null || ratio === undefined || Number.isNaN(ratio)) {
+    return '-';
+  }
+
+  return `${formatNumber(ratio * 100, locale, 2)}%`;
+}

@@ -1,0 +1,92 @@
+---
+import Base from '../../../layouts/Base.astro';
+import { allStocks } from '../../../lib/data.js';
+import { formatCompact, formatDate, formatNumber, formatPercent } from '../../../lib/format.js';
+import { LOCALES, localePaths } from '../../../lib/i18n.js';
+import * as m from '../../../paraglide/messages.js';
+
+export const getStaticPaths = () => {
+  const stocks = allStocks();
+
+  return localePaths(stocks.map((stock) => ({ code: stock.code }))).map((entry) => ({
+    ...entry,
+    props: { stock: stocks.find((stock) => stock.code === entry.params.code) },
+  }));
+};
+
+const { stock } = Astro.props;
+const locale = Astro.currentLocale ?? 'id';
+const delisted = stock.status === 'delisted';
+const figures = [
+  [m.col_close(), formatNumber(stock.close, locale)],
+  [m.col_change(), formatNumber(stock.change, locale)],
+  [m.col_volume(), formatCompact(stock.volume, locale)],
+  [m.col_value(), formatCompact(stock.value, locale)],
+  [m.col_market_value(), formatCompact(stock.marketValue, locale)],
+  [m.col_return_1y(), formatPercent(stock.return1y, locale)],
+  [m.label_last_date(), formatDate(stock.lastDate, locale)],
+];
+const profile = [
+  [m.label_sector(), stock.sector],
+  [m.label_sub_sector(), stock.subSector],
+  [m.label_industry(), stock.industry],
+  [m.label_board(), stock.board],
+  [m.label_listing_date(), stock.listingDate ? formatDate(stock.listingDate, locale) : null],
+  [m.label_listed_shares(), formatNumber(stock.listedShares, locale)],
+  [m.label_status(), delisted ? m.status_delisted() : m.status_active()],
+];
+const series = stock.history.filter((point) => point.close !== null).map((point) => [point.date, point.close]);
+---
+
+<Base title={m.stock_title({ code: stock.code, name: stock.name })} section="stocks">
+  <h1 class="page-title">{stock.code} <span class="muted">{stock.name}</span></h1>
+  {delisted && <p class="notice">{m.stock_delisted()}</p>}
+  <h2>{m.stock_figures()}</h2>
+  <dl class="figures">
+    {figures.map(([label, value]) => <div><dt>{label}</dt><dd class="mono">{value}</dd></div>)}
+  </dl>
+  <h2>{m.stock_chart()}</h2>
+  {series.length > 1 ? <div id="chart" class="chart" data-series={JSON.stringify(series)}></div> : <p>{m.stock_no_history()}</p>}
+  <h2>{m.stock_profile()}</h2>
+  <dl class="figures">
+    {profile.filter(([, value]) => value).map(([label, value]) => <div><dt>{label}</dt><dd>{value}</dd></div>)}
+    {stock.website && <div><dt>{m.label_website()}</dt><dd><a href={stock.website.startsWith('http') ? stock.website : `https://${stock.website}`} rel="noopener">{stock.website}</a></dd></div>}
+  </dl>
+  <script>
+    import uPlot from 'uplot';
+    import 'uplot/dist/uPlot.min.css';
+
+    const element = document.getElementById('chart');
+
+    if (element) {
+      const points = JSON.parse(element.dataset.series);
+      const xs = points.map(([date]) => Date.parse(`${date}T00:00:00Z`) / 1000);
+      const ys = points.map(([, close]) => close);
+      const style = getComputedStyle(document.documentElement);
+      const stroke = style.getPropertyValue('--nila').trim() || '#2e3a8c';
+
+      new uPlot({ width: element.clientWidth, height: 320, series: [{}, { stroke, width: 1.5 }], legend: { show: false } }, [xs, ys], element);
+    }
+  </script>
+</Base>
+
+<style>
+  .figures {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: var(--s-4);
+  }
+
+  .figures dt {
+    color: var(--ink-3, gray);
+    font-size: var(--fs-sm, 0.85rem);
+  }
+
+  .figures dd {
+    margin: 0;
+  }
+
+  .chart {
+    width: 100%;
+  }
+</style>
