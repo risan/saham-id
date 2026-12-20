@@ -182,6 +182,24 @@ for (const path of ['/saham/OLDX/', '/en/saham/OLDX/']) {
   });
 }
 
+for (const [name, path, expected] of [
+  ['prices', '/csv/prices/BBCA.csv', 'date,open,high,low,close,adj_close,volume,value,source\n2026-12-18,5950,6000,5900,5975,5975,187284500,1100000000000,idx\n'],
+  ['dividends', '/csv/dividends/BBCA.csv', 'ex_date,amount,currency,source\n2025-01-01,100,IDR,Yahoo\n'],
+  ['splits', '/csv/splits/BBCA.csv', 'date,numerator,denominator,source\n2021-10-13,5,1,Yahoo\n'],
+  ['financials', '/csv/financials/BBCA.csv', 'period_end,period,currency,revenue,net_profit,total_assets,total_liabilities,total_equity,eps,published,source_url\n2025-03-31,Q1,IDR,100,80,1000,700,300,5,2025-04-23,"https://example.test/report?a=1,b=2"\n'],
+  ['shareholders', '/csv/shareholders/BBCA.csv', 'date,holder,shares,percentage,source\n2026-12-20,"Holding, ""A""",50,4.5,IDX\n'],
+  ['investor types', '/csv/investor-types/BBCA.csv', 'date,local_is,local_cp,local_pf,local_ib,local_id,local_mf,local_sc,local_fd,local_ot,local_total,foreign_is,foreign_cp,foreign_pf,foreign_ib,foreign_id,foreign_mf,foreign_sc,foreign_fd,foreign_ot,foreign_total,source\n2026-04-30,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,KSEI\n'],
+]) {
+  test(`/csv/${name} returns CSV with CORS headers`, async () => {
+    const response = await worker.fetch(new Request(`https://saham.risanb.com${path}`), env);
+
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('Access-Control-Allow-Origin'), '*');
+    assert.equal(response.headers.get('Content-Type'), 'text/csv; charset=utf-8');
+    assert.equal(await response.text(), expected);
+  });
+}
+
 test('current stock codes do not redirect to themselves', async () => {
   const response = await worker.fetch(requestFor('/api/stocks/BBCA.json'), env);
 
