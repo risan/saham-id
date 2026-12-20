@@ -21,7 +21,7 @@ export { unzipText };
 const HOST = 'https://www.idx.id';
 const USER_AGENT = 'Mozilla/5.0 (X11; Linux x86_64) saham-id-scraper';
 const DELAY_MS = 500;
-const BULK_PAGE_SIZE = 100;
+const BULK_PAGE_SIZE = 1000;
 const CONCURRENCY = 2;
 const MAX_FORBIDDEN_IN_A_ROW = 25;
 const HEADER = ['period_end', 'period', 'currency', 'revenue', 'net_profit', 'total_assets', 'total_liabilities', 'total_equity', 'eps', 'published', 'source_url'];
@@ -31,7 +31,7 @@ const PERIODS = [
   { periode: 'tw3', period: 'Q3' },
   { periode: 'audit', period: 'FY' },
 ];
-const REVENUE_CONCEPTS = ['SalesAndRevenue', 'Revenue', 'RevenueFromContractsWithCustomers', 'InterestIncome'];
+const REVENUE_CONCEPTS = ['SalesAndRevenue', 'Revenue', 'RevenueFromContractsWithCustomers', 'RevenueFromInsurancePremiums', 'InterestIncome'];
 const EPS_CONCEPTS = ['BasicEarningsLossPerShareFromContinuingOperations', 'BasicEarningsLossPerShare'];
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 
@@ -173,14 +173,32 @@ export const rowsFromList = async (list, year, period, loadZip, { storedByCode =
       continue;
     }
 
+    const hasStoredFigures = stored.some((row) => (
+      row[0]?.startsWith(`${year}-`)
+      && row[1] === period
+      && row[5] !== ''
+    ));
     let figures = {};
 
     if (zip) {
       try {
         figures = parseReport(unzipText(await loadZip(encodePath(zip.File_Path))));
       } catch (error) {
-        console.warn(`${code} ${year} ${period}: figures skipped (${error.message})`);
+        const retained = hasStoredFigures ? '; prior stored figures retained' : '';
+
+        console.warn(`${code} ${year} ${period}: figures skipped (${error.message})${retained}`);
+        continue;
       }
+
+      if (figures.totalAssets === '') {
+        const retained = hasStoredFigures ? '; prior stored figures retained' : '';
+
+        console.warn(`${code} ${year} ${period}: report has no parseable assets${retained}`);
+        continue;
+      }
+    } else if (hasStoredFigures) {
+      console.warn(`${code} ${year} ${period}: no XBRL ZIP; prior stored figures retained`);
+      continue;
     }
 
     rows.push([
@@ -201,23 +219,32 @@ export const rowsFromList = async (list, year, period, loadZip, { storedByCode =
   return rows;
 };
 
-const fetchBulkList = async (year, periode) => {
+export const fetchBulkList = async (year, periode, fetchText = fetcher.fetchText) => {
   const results = [];
-  let indexFrom = 0;
+  let pageNumber = 1;
+  let expectedCount = null;
 
   while (true) {
-    const page = JSON.parse(await fetcher.fetchText(reportListUrl('', year, periode, indexFrom, BULK_PAGE_SIZE)));
+    const page = JSON.parse(await fetchText(reportListUrl('', year, periode, pageNumber, BULK_PAGE_SIZE)));
     const batch = page.Results ?? [];
+    const reportedCount = Number(page.ResultCount);
+
+    if (expectedCount === null) {
+      expectedCount = Number.isFinite(reportedCount) && reportedCount >= 0 ? reportedCount : null;
+    }
 
     results.push(...batch);
-    indexFrom += batch.length;
 
-    if (batch.length === 0 || indexFrom >= (page.ResultCount ?? 0)) {
-      break;
+    if (expectedCount === null || batch.length === 0) {
+      return { results, expectedCount, complete: expectedCount !== null && results.length >= expectedCount };
     }
-  }
 
-  return results;
+    if (results.length >= expectedCount) {
+      return { results, expectedCount, complete: true };
+    }
+
+    pageNumber++;
+  }
 };
 
 const scrapeCodeGroup = async ({ code, items, outDir, force }) => {
@@ -249,14 +276,14 @@ const scrapeCodeGroup = async ({ code, items, outDir, force }) => {
   return fresh.length;
 };
 
-const scrapeCodesExplicit = async (codes, years, outDir, force) => {
+export const scrapeCodesExplicit = async (codes, years, outDir, force, fetchText = fetcher.fetchText) => {
   let saved = 0;
   const { worker, hasStopped } = stopAfterForbidden(async (code) => {
     const items = [];
 
     for (const year of years) {
       for (const { periode, period } of PERIODS) {
-        const list = JSON.parse(await fetcher.fetchText(reportListUrl(code, year, periode)));
+        const list = JSON.parse(await fetchText(reportListUrl(code, year, periode)));
 
         for (const entry of list.Results ?? []) {
           items.push({ entry, year, period });
@@ -264,7 +291,9 @@ const scrapeCodesExplicit = async (codes, years, outDir, force) => {
       }
     }
 
-    saved += await scrapeCodeGroup({ code, items, outDir, force });
+    const updated = await scrapeCodeGroup({ code, items, outDir, force });
+
+    saved += updated;
   }, MAX_FORBIDDEN_IN_A_ROW);
 
   const failures = await runPool({
@@ -281,18 +310,38 @@ const scrapeCodesExplicit = async (codes, years, outDir, force) => {
 
   console.log(`financials: ${saved} reports updated`);
   reportFailures(failures, codes.length);
+
+  return saved;
 };
 
-const scrapeBulk = async (years, outDir, force) => {
+export const scrapeBulk = async (years, outDir, force, fetchText = fetcher.fetchText) => {
   const entries = [];
+  const listFailures = [];
 
   for (const year of years) {
     for (const { periode, period } of PERIODS) {
-      const list = await fetchBulkList(year, periode);
+      let list;
 
-      console.log(`financials list ${year} ${period}: ${list.length} filings`);
+      try {
+        list = await fetchBulkList(year, periode, fetchText);
+      } catch (error) {
+        const failure = `${year} ${period}: ${error.message}`;
 
-      for (const entry of list) {
+        listFailures.push(failure);
+        console.error(`::error::financials list failed for ${failure}`);
+        continue;
+      }
+
+      console.log(`financials list ${year} ${period}: ${list.results.length}/${list.expectedCount ?? '?'} filings`);
+
+      if (!list.complete) {
+        const failure = `${year} ${period}: expected ${list.expectedCount ?? 'a known count'} filings, received ${list.results.length}`;
+
+        listFailures.push(failure);
+        console.error(`::error::financials list incomplete for ${failure}`);
+      }
+
+      for (const entry of list.results) {
         const code = String(entry.KodeEmiten ?? '').trim().toUpperCase();
 
         if (code) {
@@ -333,12 +382,18 @@ const scrapeBulk = async (years, outDir, force) => {
   console.log(`financials: ${pendingCount} new/changed filings across ${groups.length} companies (${entries.length - pendingCount} already stored)`);
 
   if (groups.length === 0) {
-    return;
+    if (listFailures.length > 0) {
+      process.exitCode = 1;
+    }
+
+    return { saved: 0, pendingCount, listFailures };
   }
 
   let saved = 0;
   const { worker, hasStopped } = stopAfterForbidden(async (group) => {
-    saved += await scrapeCodeGroup({ ...group, outDir, force });
+    const updated = await scrapeCodeGroup({ ...group, outDir, force });
+
+    saved += updated;
   }, MAX_FORBIDDEN_IN_A_ROW);
 
   const failures = await runPool({
@@ -355,6 +410,12 @@ const scrapeBulk = async (years, outDir, force) => {
 
   console.log(`financials: ${saved} reports updated`);
   reportFailures(failures, groups.length);
+
+  if (listFailures.length > 0) {
+    process.exitCode = 1;
+  }
+
+  return { saved, pendingCount, listFailures };
 };
 
 const main = async () => {
