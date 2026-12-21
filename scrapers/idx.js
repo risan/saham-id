@@ -22,6 +22,14 @@ const DAY_IN_MS = 24 * 60 * 60 * 1000;
 
 const text = (value) => String(value ?? '').trim();
 const number = (value) => (value === null || value === undefined || value === '' ? '' : String(value));
+const normalizedName = (value) => text(value).toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+const isIssuerName = (sector, name) => {
+  const value = text(sector);
+
+  return /(?:^|\s)TBK\.?$/i.test(value) || (value !== '' && normalizedName(value) === normalizedName(name));
+};
+
 const day = (value) => {
   const date = text(value).slice(0, 10);
 
@@ -54,17 +62,22 @@ export const parseSecurities = (body) => parseAnswer(body).map((item) => ({
   board: text(item.ListingBoard),
 }));
 
-export const parseProfiles = (body) => parseAnswer(body).map((item) => ({
-  code: text(item.KodeEmiten).toUpperCase(),
-  name: text(item.NamaEmiten),
-  sector: text(item.Sektor),
-  subSector: text(item.SubSektor),
-  industry: text(item.Industri),
-  subIndustry: text(item.SubIndustri),
-  board: text(item.PapanPencatatan),
-  listingDate: day(item.TanggalPencatatan),
-  website: text(item.Website),
-}));
+export const parseProfiles = (body) => parseAnswer(body).map((item) => {
+  const name = text(item.NamaEmiten);
+  const sector = text(item.Sektor);
+
+  return {
+    code: text(item.KodeEmiten).toUpperCase(),
+    name,
+    sector: isIssuerName(sector, name) ? '' : sector,
+    subSector: text(item.SubSektor),
+    industry: text(item.Industri),
+    subIndustry: text(item.SubIndustri),
+    board: text(item.PapanPencatatan),
+    listingDate: day(item.TanggalPencatatan),
+    website: text(item.Website),
+  };
+});
 
 export const parsePrices = (body) => parseAnswer(body).map((item) => ({
   code: text(item.StockCode).toUpperCase(),

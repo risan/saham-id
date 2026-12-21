@@ -1,3 +1,5 @@
+import vue from '@astrojs/vue';
+import tailwindcss from '@tailwindcss/vite';
 import { rename, rmdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { paraglideVitePlugin } from '@inlang/paraglide-js';
@@ -20,7 +22,7 @@ export default defineConfig({
   site: 'https://saham.risanb.com',
   output: 'static',
   build: { concurrency: 1 },
-  integrations: [englishNotFoundPage],
+  integrations: [vue(), englishNotFoundPage],
   i18n: {
     defaultLocale: 'id',
     locales: ['id', 'en'],
@@ -28,6 +30,7 @@ export default defineConfig({
   },
   vite: {
     plugins: [
+      tailwindcss(),
       paraglideVitePlugin({
         project: './project.inlang',
         outdir: './src/paraglide',

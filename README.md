@@ -1,6 +1,10 @@
 # Saham ID
 
-Stock data, a static API, and a web explorer for shares listed on the Indonesia Stock Exchange (IDX), built with Astro. The production site is live at [saham.risanb.com](https://saham.risanb.com). The current changes add cross-origin access for JSON API and CSV routes and support for alternate IDX financial filing layouts.
+Stock data, a static API, and a web explorer for shares listed on the Indonesia Stock Exchange (IDX), built with Astro. The production site is live at [saham.risanb.com](https://saham.risanb.com).
+
+The Vue explorer uses TanStack Table for sorting, column visibility and pagination. Search matches ticker symbols, company names and industry classifications with Fuse.js. CSV downloads include every matching row across pages and omit the graphical trend column. Use the trend header to switch between three months and one year.
+
+Astro runs Vite with Vue and Tailwind CSS. Tailwind utilities are scoped to the explorer components and the existing theme supplies colors and typography.
 
 ## Table of Contents
 
@@ -67,6 +71,9 @@ npm ci
 npm run dev      # Local dev server at http://localhost:4321
 npm run build    # Build the static site and run Cloudflare limit checks
 npm test         # Compile i18n messages and run all unit tests
+npm run lint     # Check source files with Oxlint
+npm run format:check  # Check explorer formatting with Oxfmt
+npm run format   # Format explorer files
 ```
 
 ## Updating the Data

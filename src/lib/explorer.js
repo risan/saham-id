@@ -1,42 +1,41 @@
+import Fuse from 'fuse.js';
 import { formatCompact, formatNumber, formatPercent } from './format.js';
 
-export function filterRows(rows, { q, sector, board, status }) {
-  const needle = (q ?? '').trim().toLowerCase();
-
-  return rows.filter((row) => {
-    if (status && status !== 'all' && row.status !== status) {
-      return false;
-    }
-
-    if (sector && row.sector !== sector) {
-      return false;
-    }
-
-    if (board && row.board !== board) {
-      return false;
-    }
-
-    return needle === '' || row.code.toLowerCase().includes(needle) || (row.name ?? '').toLowerCase().includes(needle);
+export function createStockSearch(stocks) {
+  const index = new Fuse(stocks, {
+    keys: [
+      { name: 'code', weight: 3 },
+      { name: 'name', weight: 2 },
+      'sector',
+      'sub_sector',
+      'industry',
+      'sub_industry',
+    ],
+    threshold: 0.28,
+    ignoreLocation: true,
   });
+
+  return (query) => {
+    const terms = query.trim().split(/\s+/).filter(Boolean);
+
+    if (!terms.length) {
+      return stocks;
+    }
+
+    const [first, ...rest] = terms.map((term) => index.search(term).map(({ item }) => item));
+    const matches = rest.map((items) => new Set(items));
+
+    return first.filter((item) => matches.every((set) => set.has(item)));
+  };
 }
 
-export function sortRows(rows, key, direction) {
-  return [...rows].sort((a, b) => {
-    const left = a[key];
-    const right = b[key];
-
-    if (left === null || left === undefined || left === '') {
-      return 1;
-    }
-
-    if (right === null || right === undefined || right === '') {
-      return -1;
-    }
-
-    const order = typeof left === 'number' ? left - right : String(left).localeCompare(String(right));
-
-    return order * direction;
-  });
+export function filterRows(rows, { sector, board, status }) {
+  return rows.filter(
+    (row) =>
+      (status === 'all' || row.status === status) &&
+      (sector === 'all' || row.sector === sector) &&
+      (board === 'all' || row.board === board),
+  );
 }
 
 const csvCell = (value) => {

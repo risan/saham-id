@@ -45,6 +45,49 @@ test('the profile answer gives sector, sub-sector, industry and website', async 
   assert.ok(bbca.industry);
 });
 
+test('issuer names in IDX sector fields are omitted and stored sectors survive the import', () => {
+  const profiles = parseProfiles(JSON.stringify({ data: [
+    {
+      KodeEmiten: 'ARCI',
+      NamaEmiten: 'PT. ARCHI INDONESIA TBK',
+      Sektor: 'PT. ARCHI INDONESIA TBK',
+      SubSektor: 'Barang Baku',
+      Industri: 'Logam & Mineral',
+      SubIndustri: 'Emas',
+    },
+    {
+      KodeEmiten: 'INKP',
+      NamaEmiten: 'PT Indah Kiat Pulp & Paper Tbk',
+      Sektor: 'PT Indah Kiat Pulp & Paper Tbk',
+      SubSektor: 'Barang Baku',
+      Industri: 'Perhutanan & Kertas',
+      SubIndustri: 'Kertas',
+    },
+    {
+      KodeEmiten: 'NEWX',
+      NamaEmiten: 'New IDX Company Tbk.',
+      Sektor: 'New IDX Sector',
+    },
+  ] }));
+  const securities = [
+    { code: 'ARCI', name: 'Archi Indonesia Tbk.' },
+    { code: 'INKP', name: 'Indah Kiat Pulp & Paper Tbk.' },
+    { code: 'NEWX', name: 'New IDX Company Tbk.' },
+  ];
+  const storedRows = [
+    ['ARCI', 'Archi Indonesia Tbk.', 'Barang Baku', 'Barang Baku', 'Logam & Mineral', 'Emas'],
+    ['INKP', 'Indah Kiat Pulp & Paper Tbk.', 'Barang Baku', 'Barang Baku', 'Perhutanan & Kertas', 'Kertas'],
+  ];
+  const rows = mergeMasterList(storedRows, securities, profiles);
+
+  assert.deepEqual(profiles.map((profile) => profile.sector), ['', '', 'New IDX Sector']);
+  assert.deepEqual(rows.map((row) => [row[0], row[2]]), [
+    ['ARCI', 'Barang Baku'],
+    ['INKP', 'Barang Baku'],
+    ['NEWX', 'New IDX Sector'],
+  ]);
+});
+
 test('the summary answer gives one row of 18 columns per share, with plain numbers', async () => {
   const [first] = parsePrices(await fixture('idx-summary.json'));
 

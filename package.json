@@ -20,18 +20,30 @@
     "cf:package": "npm run build && node scripts/prepare-cf-output.js",
     "cf:dry-run": "node scripts/cf-local-command.js dry-run",
     "cf:deploy:local": "node scripts/cf-local-command.js deploy",
-    "cf:deploy:ci": "node scripts/cf-ci-deploy.js"
+    "cf:deploy:ci": "node scripts/cf-ci-deploy.js",
+    "lint": "oxlint src scrapers scripts astro.config.mjs",
+    "format": "oxfmt src/components src/lib/explorer*.js src/lib/sparkline*.js src/pages/sparklines.json.js src/styles/grid.css astro.config.mjs",
+    "format:check": "npm run format -- --check"
   },
   "dependencies": {
+    "@astrojs/vue": "^7.1.7",
     "@fontsource-variable/schibsted-grotesk": "^5.3.1",
     "@fontsource/fragment-mono": "^5.3.1",
     "@inlang/paraglide-js": "^2.29.3",
+    "@tanstack/vue-table": "^8.21.3",
     "astro": "^7.5.2",
     "fflate": "^0.8.4",
-    "uplot": "^1.6.32"
+    "fuse.js": "^7.5.0",
+    "reka-ui": "^2.12.0",
+    "uplot": "^1.6.32",
+    "vue": "^3.5.48"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
     "cf": "1.0.0",
-    "smol-toml": "1.9.1"
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
+    "smol-toml": "1.9.1",
+    "tailwindcss": "^4.3.5"
   }
 }
