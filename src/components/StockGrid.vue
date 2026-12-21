@@ -306,7 +306,7 @@ function color(key, value) {
               :class="[id, { 'num mono': kind !== 'text' }]"
               :style="{ color: color(id, stock[id]) }"
             >
-              <template v-if="id === 'code'">
+              <div v-if="id === 'code'" class="flex items-center">
                 <input
                   class="compare-checkbox"
                   type="checkbox"
@@ -316,7 +316,7 @@ function color(key, value) {
                   @change="toggleCompare(stock.code)"
                 />
                 <a class="mono" :href="labels.hrefBase + stock.code + '/'">{{ stock.code }}</a>
-              </template>
+              </div>
               <Sparkline
                 v-else-if="id === 'trend'"
                 :series="trends?.[stock.code]?.[period]"
@@ -337,24 +337,26 @@ function color(key, value) {
         </tbody>
       </table>
     </div>
-    <div
-      v-if="selectedCodes.size"
-      class="compare-actions flex items-center gap-2"
-      role="group"
-      :aria-label="labels.compareSelected"
-    >
-      <span class="visually-hidden" aria-live="polite">{{
-        labels.selectionCount.replace('{count}', selectedCodes.size)
-      }}</span>
-      <a class="btn btn-primary" :href="compareHref">
-        <span v-html="icon('arrow-left-right', { size: 15 })"></span>
-        {{ labels.compareSelected }} ({{ selectedCodes.size }})
-      </a>
-      <button class="btn" type="button" @click="clearCompare">
-        <span v-html="icon('x', { size: 15 })"></span>
-        {{ labels.clearSelection }}
-      </button>
-    </div>
+    <Transition name="compare-bar">
+      <div
+        v-if="selectedCodes.size"
+        class="compare-actions flex items-center gap-2"
+        role="group"
+        :aria-label="labels.compareSelected"
+      >
+        <span class="visually-hidden" aria-live="polite">{{
+          labels.selectionCount.replace('{count}', selectedCodes.size)
+        }}</span>
+        <a class="btn btn-primary" :href="compareHref">
+          <span v-html="icon('arrow-left-right', { size: 15 })"></span>
+          {{ labels.compareSelected }} ({{ selectedCodes.size }})
+        </a>
+        <button class="btn" type="button" @click="clearCompare">
+          <span v-html="icon('x', { size: 15 })"></span>
+          {{ labels.clearSelection }}
+        </button>
+      </div>
+    </Transition>
     <div class="pager flex flex-wrap items-center gap-2">
       <span id="count" aria-live="polite" class="muted">{{
         labels.rowsShown.replace('{count}', filtered.length)
@@ -420,11 +422,31 @@ function color(key, value) {
   left: 50%;
   transform: translateX(-50%);
   z-index: 10;
-  padding: 7px;
-  background: var(--surface);
+  padding: 10px;
+  background: color-mix(in srgb, var(--surface) 85%, transparent);
+  backdrop-filter: blur(8px);
   border: 1px solid var(--rule-strong);
   border-radius: 12px;
   box-shadow: var(--shadow-pop);
+}
+.compare-actions .btn {
+  height: calc(var(--control-h) + 4px);
+  padding-inline: 14px;
+  font-size: 0.875rem;
+}
+.compare-bar-enter-active,
+.compare-bar-leave-active {
+  transition:
+    transform var(--t-base) var(--ease),
+    opacity var(--t-base) var(--ease);
+}
+.compare-bar-leave-active {
+  pointer-events: none;
+}
+.compare-bar-enter-from,
+.compare-bar-leave-to {
+  transform: translate(-50%, 16px);
+  opacity: 0;
 }
 .compare-actions span {
   display: flex;
@@ -514,7 +536,6 @@ function color(key, value) {
   height: 14px;
   margin: 0 7px 0 0;
   --accent: var(--grid-orange);
-  vertical-align: -2px;
   cursor: pointer;
 }
 .grid-explorer .tbl .compare-checkbox:disabled {

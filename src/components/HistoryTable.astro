@@ -1,0 +1,392 @@
+---
+const { columns, rows, defaultSort, pageSize = 10, labels } = Astro.props;
+
+const cellText = (cell) => (cell !== null && typeof cell === 'object' ? cell.text : cell);
+const cellSortValue = (cell) => {
+  if (cell !== null && typeof cell === 'object' && Object.hasOwn(cell, 'sortValue')) {
+    return cell.sortValue;
+  }
+
+  return cellText(cell);
+};
+
+const cellHref = (cell) => (cell !== null && typeof cell === 'object' ? cell.href : null);
+const cellRel = (cell) => (cell !== null && typeof cell === 'object' ? cell.rel : null);
+---
+
+<div
+  class="history-table"
+  data-sortable-table
+  data-default-sort={defaultSort}
+  data-default-direction="desc"
+  data-page-size={pageSize}
+>
+  <div class="history-table__scroll">
+    <table class="tbl">
+      <thead>
+        <tr>
+          {columns.map((column, index) => (
+            <th
+              scope="col"
+              class:list={{ num: column.kind === 'number' }}
+              data-sort-header
+              data-sort-index={index}
+              data-sort-key={column.key}
+              data-sort-kind={column.kind}
+            >
+              <button class="history-table__sort" type="button" data-sort-button aria-label={column.label} disabled>
+                <span>{column.label}</span>
+                <svg
+                  class="history-table__indicator"
+                  viewBox="0 0 14 14"
+                  focusable="false"
+                  aria-hidden="true"
+                  data-sort-indicator
+                >
+                  <path d="m3.5 5 3.5-3 3.5 3M3.5 9l3.5 3 3.5-3" />
+                </svg>
+              </button>
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr>
+            {columns.map((column, index) => {
+              const cell = row[index];
+              const text = cellText(cell);
+              const sortValue = cellSortValue(cell);
+              const href = cellHref(cell);
+              const rel = cellRel(cell);
+
+              return (
+                <td
+                  class={column.className}
+                  data-sort-value={sortValue === null || sortValue === undefined ? '' : String(sortValue)}
+                >
+                  {href ? (
+                    <a href={href} rel={rel}>
+                      {text}
+                    </a>
+                  ) : (
+                    text
+                  )}
+                </td>
+              );
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <div class="history-table__pager" data-pager hidden>
+    <label class="history-table__size">
+      <span>{labels.pageSize}</span>
+      <select data-page-size-select disabled>
+        <option value="5">5</option>
+        <option value="10">10</option>
+        <option value="20">20</option>
+      </select>
+    </label>
+    <div class="history-table__page-controls">
+      <button class="btn" type="button" data-page-action="first" aria-label={labels.first} disabled>
+        «
+      </button>
+      <button class="btn" type="button" data-page-action="previous" aria-label={labels.previous} disabled>
+        ‹
+      </button>
+      <span class="mono" aria-live="polite" data-page-indicator></span>
+      <button class="btn" type="button" data-page-action="next" aria-label={labels.next} disabled>
+        ›
+      </button>
+      <button class="btn" type="button" data-page-action="last" aria-label={labels.last} disabled>
+        »
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+  function enhanceTable(table) {
+    const body = table.querySelector('tbody');
+    const originalRows = Array.from(body.querySelectorAll('tr'));
+    const headers = Array.from(table.querySelectorAll('[data-sort-header]'));
+    const pageSelect = table.querySelector('[data-page-size-select]');
+    const pager = table.querySelector('[data-pager]');
+    const pageIndicator = table.querySelector('[data-page-indicator]');
+    const pageButtons = Array.from(table.querySelectorAll('[data-page-action]'));
+    const initialSort = headers.find((header) => header.dataset.sortKey === table.dataset.defaultSort);
+    let sortIndex = Number(initialSort?.dataset.sortIndex ?? 0);
+    let direction = table.dataset.defaultDirection ?? 'desc';
+    let pageIndex = 0;
+    let pageSize = Number(table.dataset.pageSize ?? pageSelect.value);
+
+    if (!originalRows.length || !initialSort) {
+      return;
+    }
+
+    pageSelect.value = String(pageSize);
+
+    if (originalRows.length > 5) {
+      pager.hidden = false;
+      pageSelect.disabled = false;
+    }
+
+    for (const button of table.querySelectorAll('[data-sort-button]')) {
+      button.disabled = false;
+    }
+
+    function compareRows(left, right) {
+      const kind = headers[sortIndex].dataset.sortKind;
+      const leftValue = left.children[sortIndex].dataset.sortValue ?? '';
+      const rightValue = right.children[sortIndex].dataset.sortValue ?? '';
+      const leftEmpty = leftValue === '';
+      const rightEmpty = rightValue === '';
+
+      if (leftEmpty || rightEmpty) {
+        if (leftEmpty && rightEmpty) {
+          return 0;
+        }
+
+        return leftEmpty ? 1 : -1;
+      }
+
+      let result;
+
+      if (kind === 'number') {
+        result = Number(leftValue) - Number(rightValue);
+      } else {
+        result = leftValue.localeCompare(rightValue, document.documentElement.lang, { numeric: true });
+      }
+
+      return direction === 'asc' ? result : -result;
+    }
+
+    function updateSortHeaders() {
+      for (const header of headers) {
+        const isActive = Number(header.dataset.sortIndex) === sortIndex;
+        const indicator = header.querySelector('[data-sort-indicator]');
+        const path = indicator.querySelector('path');
+
+        if (isActive) {
+          header.setAttribute('aria-sort', direction === 'asc' ? 'ascending' : 'descending');
+          path.setAttribute(
+            'd',
+            direction === 'asc' ? 'M7 11V3M7 3 3.5 6.5M7 3l3.5 3.5' : 'M7 3v8m0 0 3.5-3.5M7 11 3.5 7.5',
+          );
+        } else {
+          header.removeAttribute('aria-sort');
+          path.setAttribute('d', 'm3.5 5 3.5-3 3.5 3M3.5 9l3.5 3 3.5-3');
+        }
+      }
+    }
+
+    function render() {
+      const sortedRows = [...originalRows].sort(compareRows);
+      const pageCount = Math.ceil(sortedRows.length / pageSize);
+      const firstRow = pageIndex * pageSize;
+
+      body.replaceChildren(...sortedRows.slice(firstRow, firstRow + pageSize));
+      pageIndicator.textContent = `${pageIndex + 1} / ${pageCount}`;
+      pageButtons.forEach((button) => {
+        const action = button.dataset.pageAction;
+        button.disabled = action === 'first' || action === 'previous' ? pageIndex === 0 : pageIndex >= pageCount - 1;
+      });
+      updateSortHeaders();
+    }
+
+    for (const header of headers) {
+      const button = header.querySelector('[data-sort-button]');
+
+      button.addEventListener('click', () => {
+        const nextIndex = Number(header.dataset.sortIndex);
+
+        if (nextIndex === sortIndex) {
+          direction = direction === 'asc' ? 'desc' : 'asc';
+        } else {
+          sortIndex = nextIndex;
+          direction = header.dataset.sortKind === 'text' ? 'asc' : 'desc';
+        }
+
+        pageIndex = 0;
+        render();
+      });
+    }
+
+    pageSelect.addEventListener('change', () => {
+      pageSize = Number(pageSelect.value);
+      pageIndex = 0;
+      render();
+    });
+
+    for (const button of pageButtons) {
+      button.addEventListener('click', () => {
+        const action = button.dataset.pageAction;
+        const pageCount = Math.ceil(originalRows.length / pageSize);
+
+        if (action === 'first') {
+          pageIndex = 0;
+        } else if (action === 'previous') {
+          pageIndex = Math.max(0, pageIndex - 1);
+        } else if (action === 'next') {
+          pageIndex = Math.min(pageCount - 1, pageIndex + 1);
+        } else if (action === 'last') {
+          pageIndex = pageCount - 1;
+        }
+
+        render();
+      });
+    }
+
+    table.dataset.enhanced = 'true';
+    render();
+  }
+
+  for (const table of document.querySelectorAll('[data-sortable-table]')) {
+    enhanceTable(table);
+  }
+</script>
+
+<style>
+  .history-table {
+    --history-sort-accent: var(--grid-orange, light-dark(#aa450c, #f39550));
+    margin: var(--s-3) 0 var(--s-5);
+  }
+
+  .history-table__scroll {
+    overflow-x: auto;
+    border: 1px solid var(--rule);
+    border-radius: 7px;
+    background: var(--surface);
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--muted) 58%, transparent) transparent;
+  }
+
+  .history-table__scroll::-webkit-scrollbar {
+    height: 7px;
+  }
+
+  .history-table__scroll::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--muted) 58%, transparent);
+  }
+
+  .history-table .tbl {
+    width: max-content;
+    min-width: 100%;
+  }
+
+  .history-table .tbl th {
+    padding-inline: 8px;
+    background: color-mix(in srgb, var(--panel) 94%, var(--ink));
+    color: var(--ink-2);
+  }
+
+  .history-table .tbl td {
+    height: 32px;
+    padding: 0 8px;
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+
+  .history-table tbody tr:hover {
+    background: var(--panel);
+  }
+
+  .history-table__sort {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    text-transform: inherit;
+    letter-spacing: inherit;
+    min-height: 36px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: inherit;
+    cursor: pointer;
+  }
+
+  .history-table__sort:disabled {
+    cursor: default;
+    opacity: 1;
+  }
+
+  .history-table__sort:focus-visible {
+    outline: 2px solid var(--history-sort-accent);
+    outline-offset: 2px;
+  }
+
+  .history-table__indicator {
+    display: block;
+    width: 14px;
+    height: 14px;
+    flex: 0 0 14px;
+    fill: none;
+    stroke: color-mix(in srgb, var(--muted) 65%, transparent);
+    stroke-width: 1;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .history-table th[aria-sort] .history-table__sort,
+  .history-table__sort:hover {
+    color: var(--ink);
+  }
+
+  .history-table th[aria-sort] .history-table__indicator {
+    stroke: var(--history-sort-accent);
+    stroke-width: 1.6;
+  }
+
+  .history-table__pager,
+  .history-table__size,
+  .history-table__page-controls {
+    display: flex;
+    align-items: center;
+  }
+
+  .history-table__pager {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--s-3);
+    margin-top: var(--s-3);
+  }
+
+  .history-table__size,
+  .history-table__page-controls {
+    gap: var(--s-2);
+  }
+
+  .history-table__size {
+    color: var(--muted);
+    font-size: var(--fs-xs);
+  }
+
+  .history-table__size select {
+    min-width: 4rem;
+    border-radius: 7px;
+  }
+
+  .history-table__page-controls .mono {
+    min-width: 3.5rem;
+    margin: 0 var(--s-1);
+    text-align: center;
+  }
+
+  .history-table__page-controls .btn {
+    width: 32px;
+    border-radius: 7px;
+    padding: 0;
+    font-size: 18px;
+  }
+
+  @media (max-width: 519px) {
+    .history-table__pager {
+      justify-content: space-between;
+    }
+  }
+</style>

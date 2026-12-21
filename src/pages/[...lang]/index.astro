@@ -75,7 +75,6 @@ const pageData = {
 <Base title="Saham ID" description={m.site_description()} section="stocks">
   <div class="intro stock-intro">
     <h1 class="page-title">{m.home_title()}</h1>
-    <p class="lede">{m.home_lede()}</p>
   </div>
   <StockGrid client:only="vue" stocks={stocks} labels={pageData} />
 </Base>

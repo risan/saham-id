@@ -1,5 +1,6 @@
 ---
 import Base from '../../../layouts/Base.astro';
+import HistoryTable from '../../../components/HistoryTable.astro';
 import { allStocks } from '../../../lib/data.js';
 import { formatCompact, formatDate, formatNumber, formatPercent } from '../../../lib/format.js';
 import { localePaths, localizeHref } from '../../../lib/i18n.js';
@@ -22,11 +23,11 @@ const delisted = stock.status === 'delisted';
 const figures = [
   [m.col_close(), formatNumber(stock.close, locale)],
   [m.label_adj_close(), formatNumber(stock.adj_close, locale, 2)],
-  [m.col_change(), formatNumber(stock.change, locale)],
+  [m.col_change(), formatNumber(stock.change, locale), stock.change],
   [m.col_volume(), formatCompact(stock.volume, locale)],
   [m.col_value(), formatCompact(stock.value, locale)],
   [m.col_market_value(), formatCompact(stock.market_value, locale)],
-  [m.col_return_1y(), formatPercent(stock.return_1y, locale)],
+  [m.col_return_1y(), formatPercent(stock.return_1y, locale), stock.return_1y],
   [m.label_pe_ratio(), formatNumber(stock.pe_ratio, locale, 2)],
   [m.label_pb_ratio(), formatNumber(stock.pb_ratio, locale, 2)],
   [m.label_roe(), formatPercent(stock.roe, locale)],
@@ -59,6 +60,69 @@ const RANGES = [
 ];
 
 const hasCorporateActions = stock.splits.length > 0 || stock.dividends.length > 0;
+const historyTableLabels = {
+  pageSize: m.page_size(),
+  first: m.first_page(),
+  previous: m.prev_page(),
+  next: m.next_page(),
+  last: m.last_page(),
+};
+const splitColumns = [
+  { key: 'date', label: m.col_date(), kind: 'date', className: 'mono nowrap' },
+  { key: 'ratio', label: m.col_ratio(), kind: 'number', className: 'num mono' },
+  { key: 'source', label: m.col_source(), kind: 'text', className: 'mono' },
+];
+const splitRows = [...stock.splits]
+  .sort((left, right) => right.date.localeCompare(left.date))
+  .map((split) => [
+    { text: formatDate(split.date, locale), sortValue: split.date },
+    { text: `${split.numerator}:${split.denominator}`, sortValue: split.numerator / split.denominator },
+    split.source,
+  ]);
+const dividendColumns = [
+  { key: 'ex_date', label: m.col_ex_date(), kind: 'date', className: 'mono nowrap' },
+  { key: 'amount', label: m.col_amount(), kind: 'number', className: 'num mono' },
+  { key: 'currency', label: m.col_currency(), kind: 'text', className: 'mono' },
+  { key: 'source', label: m.col_source(), kind: 'text', className: 'mono' },
+];
+const dividendRows = [...stock.dividends]
+  .sort((left, right) => right.ex_date.localeCompare(left.ex_date))
+  .map((dividend) => [
+    { text: formatDate(dividend.ex_date, locale), sortValue: dividend.ex_date },
+    { text: formatNumber(dividend.amount, locale, 2), sortValue: dividend.amount },
+    dividend.currency,
+    dividend.source,
+  ]);
+const financialColumns = [
+  { key: 'period_end', label: m.col_period_end(), kind: 'date', className: 'mono nowrap' },
+  { key: 'period', label: m.col_period(), kind: 'text', className: 'mono' },
+  { key: 'currency', label: m.col_currency(), kind: 'text', className: 'mono' },
+  { key: 'revenue', label: m.col_revenue(), kind: 'number', className: 'num mono' },
+  { key: 'net_profit', label: m.col_net_profit(), kind: 'number', className: 'num mono' },
+  { key: 'total_assets', label: m.col_total_assets(), kind: 'number', className: 'num mono' },
+  { key: 'total_liabilities', label: m.col_total_liabilities(), kind: 'number', className: 'num mono' },
+  { key: 'total_equity', label: m.col_total_equity(), kind: 'number', className: 'num mono' },
+  { key: 'eps', label: m.col_eps(), kind: 'number', className: 'num mono' },
+  { key: 'report', label: m.col_report_link(), kind: 'text', className: 'nowrap' },
+];
+const financialRows = [...stock.financials]
+  .sort((left, right) => right.period_end.localeCompare(left.period_end))
+  .map((row) => [
+    { text: formatDate(row.period_end, locale), sortValue: row.period_end },
+    row.period,
+    row.currency ?? '-',
+    { text: formatCompact(row.revenue, locale), sortValue: row.revenue },
+    { text: formatCompact(row.net_profit, locale), sortValue: row.net_profit },
+    { text: formatCompact(row.total_assets, locale), sortValue: row.total_assets },
+    { text: formatCompact(row.total_liabilities, locale), sortValue: row.total_liabilities },
+    { text: formatCompact(row.total_equity, locale), sortValue: row.total_equity },
+    { text: formatNumber(row.eps, locale, 2), sortValue: row.eps },
+    {
+      text: row.source_url ? (row.published ? formatDate(row.published, locale) : 'ZIP/PDF') : '-',
+      href: row.source_url,
+      rel: 'noopener',
+    },
+  ]);
 const latestOwnership = stock.investor_types.at(-1) ?? null;
 const ownershipGrandTotal = latestOwnership ? latestOwnership.local_total + latestOwnership.foreign_total : 0;
 const aggregateHolderLabels = new Set(['masyarakat non warkat', 'masyarakat warkat', 'public', 'treasury stock']);
@@ -109,8 +173,15 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
   {delisted && <p class="notice">{m.stock_delisted()}</p>}
 
   <h2>{m.stock_figures()}</h2>
-  <dl class="figures">
-    {figures.map(([label, value]) => <div><dt>{label}</dt><dd class="mono">{value}</dd></div>)}
+  <dl class="figures metrics">
+    {figures.map(([label, value, movement]) => (
+      <div>
+        <dt>{label}</dt>
+        <dd class:list={['mono', { up: movement > 0, down: movement < 0 }]}>
+          {movement > 0 ? '+' : ''}{value}
+        </dd>
+      </div>
+    ))}
   </dl>
 
   <h2>{m.stock_chart()}</h2>
@@ -127,7 +198,26 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
           <button type="button" data-mode="raw" aria-pressed="false">{m.chart_raw()}</button>
         </div>
       </div>
-      <div id="price-chart" class="chart" data-series={JSON.stringify(series)} data-has-ca={hasCorporateActions ? '1' : '0'}></div>
+      <div
+        id="stock-chart-tooltip"
+        class="chart-tip stock-chart-tip"
+        role="tooltip"
+        data-locale={locale}
+        data-adjusted-label={m.label_adj_close()}
+        data-raw-label={m.col_close()}
+        hidden
+      >
+        <div class="tip-date" data-tooltip-date></div>
+        <div class="tip-row">
+          <span class="tip-label" data-tooltip-price-label>{m.label_adj_close()}</span>
+          <b data-tooltip-price></b>
+        </div>
+        <div class="tip-row">
+          <span class="tip-label">{m.col_volume()}</span>
+          <b data-tooltip-volume></b>
+        </div>
+      </div>
+      <div id="price-chart" class="chart" data-series={JSON.stringify(series)}></div>
       <h3 class="vol-heading">{m.stock_volume_chart()}</h3>
       <div id="volume-chart" class="chart"></div>
     </div>
@@ -141,53 +231,18 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
       {stock.splits.length > 0 && (
         <div>
           <h3>{m.stock_splits()}</h3>
-          <div class="table-scroll">
-            <table class="tbl">
-              <thead>
-                <tr>
-                  <th>{m.col_date()}</th>
-                  <th class="num">{m.col_ratio()}</th>
-                  <th>{m.col_source()}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[...stock.splits].reverse().map((split) => (
-                  <tr>
-                    <td class="mono">{formatDate(split.date, locale)}</td>
-                    <td class="num mono">{split.numerator}:{split.denominator}</td>
-                    <td class="mono">{split.source}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <HistoryTable columns={splitColumns} rows={splitRows} defaultSort="date" labels={historyTableLabels} />
         </div>
       )}
       {stock.dividends.length > 0 && (
         <div>
           <h3>{m.stock_dividends()}</h3>
-          <div class="table-scroll">
-            <table class="tbl">
-              <thead>
-                <tr>
-                  <th>{m.col_ex_date()}</th>
-                  <th class="num">{m.col_amount()}</th>
-                  <th>{m.col_currency()}</th>
-                  <th>{m.col_source()}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[...stock.dividends].reverse().slice(0, 40).map((div) => (
-                  <tr>
-                    <td class="mono">{formatDate(div.ex_date, locale)}</td>
-                    <td class="num mono">{formatNumber(div.amount, locale, 2)}</td>
-                    <td class="mono">{div.currency}</td>
-                    <td class="mono">{div.source}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <HistoryTable
+            columns={dividendColumns}
+            rows={dividendRows}
+            defaultSort="ex_date"
+            labels={historyTableLabels}
+          />
         </div>
       )}
     </div>
@@ -197,40 +252,13 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
 
   <h2>{m.stock_financials()}</h2>
   {stock.financials.length > 0 ? (
-    <div class="table-scroll">
-      <table class="tbl">
-        <thead>
-          <tr>
-            <th>{m.col_period_end()}</th>
-            <th>{m.col_period()}</th>
-            <th>{m.col_currency()}</th>
-            <th class="num">{m.col_revenue()}</th>
-            <th class="num">{m.col_net_profit()}</th>
-            <th class="num">{m.col_total_assets()}</th>
-            <th class="num">{m.col_total_liabilities()}</th>
-            <th class="num">{m.col_total_equity()}</th>
-            <th class="num">{m.col_eps()}</th>
-            <th>{m.col_report_link()}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {[...stock.financials].reverse().map((row) => (
-            <tr>
-              <td class="mono nowrap">{formatDate(row.period_end, locale)}</td>
-              <td class="mono">{row.period}</td>
-              <td class="mono">{row.currency ?? '-'}</td>
-              <td class="num mono">{formatCompact(row.revenue, locale)}</td>
-              <td class="num mono">{formatCompact(row.net_profit, locale)}</td>
-              <td class="num mono">{formatCompact(row.total_assets, locale)}</td>
-              <td class="num mono">{formatCompact(row.total_liabilities, locale)}</td>
-              <td class="num mono">{formatCompact(row.total_equity, locale)}</td>
-              <td class="num mono">{formatNumber(row.eps, locale, 2)}</td>
-              <td>{row.source_url ? <a href={row.source_url} rel="noopener">{row.published ? formatDate(row.published, locale) : 'ZIP/PDF'}</a> : '-'}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <HistoryTable
+      columns={financialColumns}
+      rows={financialRows}
+      defaultSort="period_end"
+      pageSize={5}
+      labels={historyTableLabels}
+    />
   ) : (
     <p class="muted">{m.stock_no_financials()}</p>
   )}
@@ -321,9 +349,12 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
   )}
 
   <h2>{m.stock_profile()}</h2>
-  <dl class="figures">
-    {profile.filter(([, value]) => value).map(([label, value]) => <div><dt>{label}</dt><dd>{value}</dd></div>)}
-    {websiteHref && <div><dt>{m.label_website()}</dt><dd><a href={websiteHref} rel="noopener">{stock.website}</a></dd></div>}
+  <dl class="figures profile">
+    {profile.map(([label, value]) => <div><dt>{label}</dt><dd>{value || '—'}</dd></div>)}
+    <div>
+      <dt>{m.label_website()}</dt>
+      <dd>{websiteHref ? <a href={websiteHref} rel="noopener">{stock.website.replace(/^https?:\/\//i, '').replace(/\/$/, '')}</a> : '—'}</dd>
+    </div>
   </dl>
 
   <h2>{m.stock_data_links()}</h2>
@@ -339,13 +370,40 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
 
     const priceEl = document.getElementById('price-chart');
     const volEl = document.getElementById('volume-chart');
+    const tooltipEl = document.getElementById('stock-chart-tooltip');
 
-    if (priceEl && volEl) {
+    if (priceEl && volEl && tooltipEl) {
       const allPoints = JSON.parse(priceEl.dataset.series);
       let range = '1y';
       let mode = 'adj';
       let pricePlot;
       let volPlot;
+      let active = false;
+      let touchTimer;
+      let renderedWidth = 0;
+      let points = [];
+      let xs = [];
+      let ys = [];
+      let vs = [];
+
+      const chartCard = priceEl.closest('.chart-card');
+      const tooltipDate = tooltipEl.querySelector('[data-tooltip-date]');
+      const tooltipPriceLabel = tooltipEl.querySelector('[data-tooltip-price-label]');
+      const tooltipPrice = tooltipEl.querySelector('[data-tooltip-price]');
+      const tooltipVolume = tooltipEl.querySelector('[data-tooltip-volume]');
+      const locale = tooltipEl.dataset.locale === 'en' ? 'en-US' : 'id-ID';
+      const dateFormatter = new Intl.DateTimeFormat(locale, {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'UTC',
+      });
+      const volumeFormatter = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
+      const volumeAxisFormatter = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
+      const adjustedPriceFormatter = new Intl.NumberFormat(locale, {
+        maximumFractionDigits: 2,
+        minimumFractionDigits: 2,
+      });
 
       function colors() {
         const style = getComputedStyle(document.documentElement);
@@ -371,13 +429,88 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
         return sliced.length > 1 ? sliced : allPoints;
       }
 
+      function updateTooltip(plot) {
+        const index = plot.cursor.idx;
+
+        if (!active || index === null || index === undefined || !points[index]) {
+          tooltipEl.hidden = true;
+
+          return;
+        }
+
+        const point = points[index];
+        const adjusted = point[2] !== null && (mode === 'adj' || point[1] === null);
+
+        tooltipDate.textContent = dateFormatter.format(new Date(`${point[0]}T00:00:00Z`));
+        tooltipPriceLabel.textContent = adjusted
+          ? tooltipEl.dataset.adjustedLabel
+          : tooltipEl.dataset.rawLabel;
+        tooltipPrice.textContent = (adjusted ? adjustedPriceFormatter : volumeFormatter).format(ys[index]);
+        tooltipVolume.textContent = volumeFormatter.format(vs[index]);
+        tooltipEl.hidden = false;
+
+        const cardRect = chartCard.getBoundingClientRect();
+        const plotRect = plot.over.getBoundingClientRect();
+        const priceRect = priceEl.getBoundingClientRect();
+        const anchorLeft = plotRect.left - cardRect.left + (plot.cursor.left ?? 0);
+        const anchorTop = priceRect.top - cardRect.top + 8;
+        const proposedLeft = anchorLeft + tooltipEl.offsetWidth + 16 > chartCard.clientWidth
+          ? anchorLeft - tooltipEl.offsetWidth - 12
+          : anchorLeft + 12;
+        const proposedTop = anchorTop + tooltipEl.offsetHeight + 16 > chartCard.clientHeight
+          ? anchorTop - tooltipEl.offsetHeight - 12
+          : anchorTop + 12;
+        const maxLeft = Math.max(8, chartCard.clientWidth - tooltipEl.offsetWidth - 8);
+        const maxTop = Math.max(8, chartCard.clientHeight - tooltipEl.offsetHeight - 8);
+
+        tooltipEl.style.left = `${Math.min(Math.max(proposedLeft, 8), maxLeft)}px`;
+        tooltipEl.style.top = `${Math.min(Math.max(proposedTop, 8), maxTop)}px`;
+      }
+
+      function hideTooltip() {
+        active = false;
+        clearTimeout(touchTimer);
+        tooltipEl.hidden = true;
+
+        if (pricePlot && volPlot) {
+          pricePlot.setCursor({ left: -10, top: -10 });
+          volPlot.setCursor({ left: -10, top: -10 });
+        }
+      }
+
+      function touchCursor(plot, event) {
+        if (event.pointerType !== 'touch') {
+          return;
+        }
+
+        active = true;
+        clearTimeout(touchTimer);
+
+        const bounds = plot.over.getBoundingClientRect();
+        const index = plot.posToIdx(event.clientX - bounds.left);
+
+        if (index !== null && index !== undefined && xs[index] !== undefined) {
+          const xValue = xs[index];
+          const top = event.clientY - bounds.top;
+
+          pricePlot.setCursor({ left: pricePlot.valToPos(xValue, 'x'), top: pricePlot === plot ? top : 0 });
+          volPlot.setCursor({ left: volPlot.valToPos(xValue, 'x'), top: volPlot === plot ? top : 0 });
+        }
+
+        touchTimer = setTimeout(hideTooltip, 4000);
+      }
+
       function render() {
-        const points = slicePoints();
-        const xs = points.map(([date]) => Date.parse(`${date}T00:00:00Z`) / 1000);
-        const ys = points.map(([, close, adj]) => (mode === 'adj' ? (adj ?? close) : (close ?? adj)));
-        const vs = points.map(([, , , vol]) => vol ?? 0);
+        active = false;
+        clearTimeout(touchTimer);
+        tooltipEl.hidden = true;
+        points = slicePoints();
+        xs = points.map(([date]) => Date.parse(`${date}T00:00:00Z`) / 1000);
+        ys = points.map(([, close, adj]) => (mode === 'adj' ? (adj ?? close) : (close ?? adj)));
+        vs = points.map(([, , , vol]) => vol ?? 0);
         const palette = colors();
         const width = Math.max(priceEl.clientWidth, 260);
+        renderedWidth = width;
 
         if (pricePlot) {
           pricePlot.destroy();
@@ -391,6 +524,12 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
           width,
           height: 280,
           legend: { show: false },
+          cursor: {
+            x: true,
+            y: false,
+            sync: { key: 'stock-detail-chart', setSeries: false, scales: ['x', null] },
+          },
+          hooks: { setCursor: [updateTooltip] },
           axes: [
             { stroke: palette.ink, grid: { stroke: palette.rule, width: 1 } },
             { stroke: palette.ink, grid: { stroke: palette.rule, width: 1 }, size: 68 },
@@ -405,9 +544,21 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
           width,
           height: 110,
           legend: { show: false },
+          cursor: {
+            x: true,
+            y: false,
+            points: { show: false },
+            sync: { key: 'stock-detail-chart', setSeries: false, scales: ['x', null] },
+          },
+          hooks: { setCursor: [updateTooltip] },
           axes: [
             { stroke: palette.ink, grid: { stroke: palette.rule, width: 1 } },
-            { stroke: palette.ink, grid: { stroke: palette.rule, width: 1 }, size: 68 },
+            {
+              stroke: palette.ink,
+              grid: { stroke: palette.rule, width: 1 },
+              size: 68,
+              values: (_, ticks) => ticks.map((tick) => volumeAxisFormatter.format(tick)),
+            },
           ],
           series: [
             {},
@@ -415,10 +566,25 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
               stroke: palette.soga,
               fill: `${palette.soga}33`,
               width: 1,
+              points: { show: false },
               paths: uPlot.paths.bars({ size: [0.6, 12] }),
             },
           ],
         }, [xs, vs], volEl);
+
+        for (const plot of [pricePlot, volPlot]) {
+          plot.over.addEventListener('pointerenter', () => {
+            active = true;
+          });
+          plot.over.addEventListener('pointerleave', (event) => {
+            if (event.pointerType !== 'touch') {
+              hideTooltip();
+            }
+          });
+          plot.over.addEventListener('pointerdown', (event) => touchCursor(plot, event));
+          plot.over.addEventListener('pointermove', (event) => touchCursor(plot, event));
+          plot.over.addEventListener('pointercancel', hideTooltip);
+        }
       }
 
       for (const btn of document.querySelectorAll('#range-group button')) {
@@ -445,7 +611,19 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
         });
       }
 
-      window.addEventListener('resize', render);
+      if (typeof ResizeObserver !== 'undefined') {
+        const resizeObserver = new ResizeObserver(() => {
+          if (Math.max(priceEl.clientWidth, 260) !== renderedWidth) {
+            render();
+          }
+        });
+
+        resizeObserver.observe(priceEl);
+        resizeObserver.observe(volEl);
+      } else {
+        window.addEventListener('resize', render);
+      }
+
       window.addEventListener('themechange', render);
       render();
     }
@@ -462,13 +640,22 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
 
   .figures {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-    gap: var(--s-4);
-    padding: var(--s-4);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1px;
+    overflow: hidden;
     border: 1px solid var(--rule);
-    border-radius: var(--r-1);
-    background: var(--surface);
+    border-radius: 8px;
+    background: var(--rule);
     margin: var(--s-3) 0 var(--s-6);
+  }
+
+  .metrics {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .figures > div {
+    padding: 10px 14px;
+    background: var(--surface);
   }
 
   .figures dt {
@@ -477,15 +664,42 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
   }
 
   .figures dd {
-    margin: var(--s-1) 0 0;
+    margin: 3px 0 0;
+    font-size: var(--fs-sm);
+    line-height: 1.35;
     font-weight: var(--fw-strong);
-  }
-
-  .figures dd a {
     overflow-wrap: anywhere;
   }
 
+  .metrics dd {
+    font-size: 0.9375rem;
+    letter-spacing: -0.025em;
+  }
+
+  @media (max-width: 999px) {
+    .metrics {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 759px) {
+    .profile {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .figures > div {
+      padding: 8px 10px;
+    }
+  }
+
+  @media (max-width: 519px) {
+    .metrics {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
   .chart-card {
+    position: relative;
     padding: var(--s-4);
     border: 1px solid var(--rule);
     border-radius: var(--r-1);
@@ -501,6 +715,12 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
     margin-bottom: var(--s-3);
   }
 
+  @media (max-width: 399px) {
+    .chart-controls .seg button {
+      padding-inline: 7px;
+    }
+  }
+
   .vol-heading {
     margin: var(--s-4) 0 var(--s-2);
     font-size: var(--fs-xs);
@@ -513,10 +733,17 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
     width: 100%;
   }
 
+  .stock-chart-tip {
+    width: min(220px, calc(100% - 16px));
+    min-width: 160px;
+    padding: var(--s-2) var(--s-3);
+    line-height: 1.35;
+  }
+
   .ca-grid,
   .ownership-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
     gap: var(--s-5);
     margin: var(--s-3) 0 var(--s-6);
   }
