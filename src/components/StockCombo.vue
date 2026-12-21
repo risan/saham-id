@@ -1,0 +1,120 @@
+<script setup>
+import {
+  ComboboxAnchor,
+  ComboboxContent,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxPortal,
+  ComboboxRoot,
+  ComboboxTrigger,
+  ComboboxVirtualizer,
+} from 'reka-ui';
+import { icon } from '../lib/icons.js';
+
+defineProps({ stocks: Array, labels: Object });
+const query = defineModel('query', { required: true });
+const stock = defineModel('stock', { required: true });
+
+function search(text) {
+  stock.value = '';
+  query.value = text;
+}
+
+function choose(item) {
+  query.value = '';
+  stock.value = item.code;
+}
+</script>
+
+<template>
+  <ComboboxRoot
+    class="stock-search"
+    :model-value="stocks.find((item) => item.code === stock) ?? null"
+    by="code"
+    @update:model-value="choose"
+    ignore-filter
+    open-on-click
+    :reset-search-term-on-blur="false"
+    :reset-search-term-on-select="false"
+    :reset-model-value-on-clear="false"
+  >
+    <ComboboxAnchor class="combo-anchor">
+      <span class="lens" v-html="icon('search', { size: 15 })"></span>
+      <ComboboxInput
+        id="q"
+        type="text"
+        :aria-label="labels.search"
+        :placeholder="labels.placeholder"
+        :model-value="stock || query"
+        @update:model-value="search"
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <button
+        v-if="query || stock"
+        type="button"
+        id="clear-search"
+        :aria-label="labels.clearSearch"
+        @mousedown.prevent
+        @click="search('')"
+        v-html="icon('x', { size: 15 })"
+      ></button>
+      <ComboboxTrigger :aria-label="labels.search" v-html="icon('chevron-down', { size: 16 })" />
+    </ComboboxAnchor>
+    <ComboboxPortal>
+      <ComboboxContent class="combo-menu stock-menu" position="popper" :side-offset="5" :collision-padding="8">
+        <div v-if="!stocks.length" class="combo-empty" role="status">{{ labels.empty }}</div>
+        <ComboboxVirtualizer
+          v-else
+          v-slot="{ option }"
+          :options="stocks"
+          :estimate-size="42"
+          :text-content="(item) => item.code"
+        >
+          <ComboboxItem class="combo-option stock-option" :value="option" :text-value="option.code">
+            <strong class="mono">{{ option.code }}</strong>
+            <span class="stock-name">{{ option.name }}</span>
+            <span class="stock-sector muted">{{ option.sector }}</span>
+            <span v-if="option.code === stock" aria-hidden="true">✓</span>
+          </ComboboxItem>
+        </ComboboxVirtualizer>
+      </ComboboxContent>
+    </ComboboxPortal>
+  </ComboboxRoot>
+</template>
+
+<style>
+.stock-search {
+  min-width: 0;
+}
+.stock-menu {
+  width: var(--reka-combobox-trigger-width);
+}
+.stock-menu [data-reka-virtualizer] {
+  flex: none;
+}
+.stock-option {
+  width: 100%;
+  height: 42px;
+}
+.stock-option strong {
+  color: var(--accent);
+  min-width: 5ch;
+}
+.stock-option .stock-name,
+.stock-option .stock-sector {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stock-option .stock-sector {
+  font-size: var(--fs-xs);
+  max-width: 40%;
+  margin-left: auto;
+}
+@media (max-width: 719px) {
+  .stock-option .stock-sector {
+    display: none;
+  }
+}
+</style>

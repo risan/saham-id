@@ -2,3 +2,78 @@
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
 @source "../components";
+
+/* Reka portals render outside the components' scoped styles. */
+.combo-menu {
+  z-index: 100;
+  min-width: var(--reka-combobox-trigger-width);
+  max-width: calc(100vw - 16px);
+  max-height: min(370px, var(--reka-combobox-content-available-height, 60vh));
+  padding: 5px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--rule-strong);
+  border-radius: 12px;
+  box-shadow: var(--shadow-pop);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--fs-sm);
+}
+.combo-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  outline: none;
+  cursor: pointer;
+}
+.combo-option[data-highlighted] {
+  background: var(--panel);
+}
+.combo-empty {
+  padding: 12px;
+  color: var(--muted);
+}
+
+.combo-anchor {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.combo-anchor .lens,
+.combo-anchor button {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  color: var(--muted);
+}
+.combo-anchor .lens {
+  left: 10px;
+  pointer-events: none;
+}
+.combo-anchor #q {
+  height: var(--control-h);
+  width: 100%;
+  padding: 0 60px 0 32px;
+  border-radius: 7px;
+}
+.combo-anchor button {
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  padding: 0;
+  right: 3px;
+  width: 26px;
+  height: 26px;
+  border-radius: 5px;
+}
+.combo-anchor #clear-search,
+.combo-anchor #clear-sector {
+  right: 30px;
+}
+.combo-anchor button:hover {
+  background: var(--panel);
+  color: var(--ink);
+}

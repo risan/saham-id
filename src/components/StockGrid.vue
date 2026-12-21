@@ -4,13 +4,19 @@ import { getCoreRowModel, getPaginationRowModel, getSortedRowModel, useVueTable 
 import { PopoverRoot, PopoverTrigger, PopoverContent, PopoverPortal } from 'reka-ui';
 import { cellText, createStockSearch, filterRows, rowsToCsv } from '../lib/explorer.js';
 import { icon } from '../lib/icons.js';
+import SectorCombo from './SectorCombo.vue';
+import StockCombo from './StockCombo.vue';
 import GridSelect from './GridSelect.vue';
 import Sparkline from './Sparkline.vue';
 
 const { stocks, labels } = defineProps({ stocks: Array, labels: Object });
 const params = new URLSearchParams(location.search);
-const defaults = { q: '', sector: 'all', board: 'all', status: 'active' };
+const defaults = { q: '', stock: '', sector: 'all', board: 'all', status: 'active' };
 const filters = reactive({ ...defaults, q: params.get('q') ?? '' });
+if (!filters.q && stocks.some((stock) => stock.code === params.get('stock'))) {
+  filters.stock = params.get('stock');
+}
+
 const options = {};
 for (const key of ['sector', 'board', 'status']) {
   const choices =
@@ -56,7 +62,10 @@ function initialVisibility() {
 
 const search = createStockSearch(stocks);
 const results = computed(() => search(filters.q));
-const filtered = computed(() => filterRows(results.value, filters));
+const suggestions = computed(() => filterRows(results.value, filters));
+const filtered = computed(() =>
+  filters.stock ? suggestions.value.filter((stock) => stock.code === filters.stock) : suggestions.value,
+);
 const sizes = ['10', '25', '50', '100'].map((value) => ({ value, label: value }));
 const sort = columns.find((col) => col.enableSorting && col.id === params.get('sort'));
 const table = useVueTable({
@@ -68,7 +77,7 @@ const table = useVueTable({
   initialState: {
     sorting: sort ? [{ id: sort.id, desc: params.get('dir') === 'desc' }] : [],
     columnVisibility: initialVisibility(),
-    pagination: { pageIndex: 0, pageSize: 25 },
+    pagination: { pageIndex: 0, pageSize: 50 },
   },
   enableMultiSort: false,
   getCoreRowModel: getCoreRowModel(),
@@ -158,24 +167,23 @@ function color(key, value) {
 <template>
   <section class="grid-explorer" :aria-label="labels.search">
     <div class="toolbar flex flex-wrap items-center gap-2">
-      <label class="search">
-        <span class="visually-hidden">{{ labels.search }}</span>
-        <span class="icon" v-html="icon('search', { size: 15 })"></span>
-        <input
-          id="q"
-          type="search"
-          v-model="filters.q"
-          :placeholder="labels.placeholder"
-          autocomplete="off"
-          spellcheck="false"
-        />
-      </label>
+      <div class="search">
+        <StockCombo v-model:query="filters.q" v-model:stock="filters.stock" :stocks="suggestions" :labels="labels" />
+      </div>
+      <SectorCombo
+        v-model="filters.sector"
+        :options="options.sector"
+        :label="labels.sector"
+        :clear-label="labels.clearSector"
+        :empty-label="labels.noSectors"
+        :placeholder="labels.searchSector"
+      />
       <GridSelect
-        v-for="(items, key) in options"
+        v-for="key in ['board', 'status']"
         :key="key"
         :id="key"
         :label="labels[key]"
-        :options="items"
+        :options="options[key]"
         v-model="filters[key]"
       />
       <div class="actions flex items-center gap-2">
@@ -323,15 +331,14 @@ function color(key, value) {
   margin: 12px 0;
 }
 .search {
-  flex: 1 1 220px;
+  min-width: 0;
+  flex: 1 1 240px;
 }
-.search input,
 .grid-explorer :deep(.btn),
 .table-scroll {
   border-radius: 7px;
 }
-.actions span,
-.search .icon {
+.actions span {
   display: flex;
 }
 :global(.columns-pop) {

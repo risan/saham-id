@@ -2,7 +2,7 @@
 
 Stock data, a static API, and a web explorer for shares listed on the Indonesia Stock Exchange (IDX), built with Astro. The production site is live at [saham.risanb.com](https://saham.risanb.com).
 
-The Vue explorer uses TanStack Table for sorting, column visibility and pagination. Search matches ticker symbols, company names and industry classifications with Fuse.js. CSV downloads include every matching row across pages and omit the graphical trend column. Use the trend header to switch between three months and one year.
+The Vue explorer uses TanStack Table for sorting, column visibility and pagination, with 50 rows per page by default. Search matches ticker symbols, company names and industry classifications with Fuse.js. Choose a suggestion to isolate a ticker, or keep typing to filter the grid. The sector menu is searchable and can be cleared independently. CSV downloads include every matching row across pages and omit the graphical trend column. Use the trend header to switch between three months and one year.
 
 Astro runs Vite with Vue and Tailwind CSS. Tailwind utilities are scoped to the explorer components and the existing theme supplies colors and typography.
 
