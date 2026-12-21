@@ -3,7 +3,11 @@
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
 @source "../components";
 
-/* Reka portals render outside the components' scoped styles. */
+:root {
+  --grid-orange: light-dark(#aa450c, #f39550);
+}
+
+.grid-explorer .table-scroll,
 .combo-menu,
 .columns-pop,
 .grid-select__viewport {
@@ -11,6 +15,7 @@
   scrollbar-color: color-mix(in srgb, var(--muted) 58%, transparent) transparent;
 }
 
+/* Reka portals render outside the components' scoped styles. */
 .combo-menu {
   z-index: 100;
   min-width: var(--reka-combobox-trigger-width);

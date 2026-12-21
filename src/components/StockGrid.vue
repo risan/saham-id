@@ -215,16 +215,6 @@ function color(key, value) {
         :options="options[key]"
         v-model="filters[key]"
       />
-      <div
-        v-if="selectedCodes.size"
-        class="compare-actions flex items-center gap-2"
-        role="group"
-        :aria-label="labels.compareSelected"
-      >
-        <span class="muted" aria-live="polite">{{ labels.selectionCount.replace('{count}', selectedCodes.size) }}</span>
-        <a class="btn" :href="compareHref">{{ labels.compareSelected }}</a>
-        <button class="btn" type="button" @click="clearCompare">{{ labels.clearSelection }}</button>
-      </div>
       <div class="actions flex items-center gap-2">
         <PopoverRoot>
           <PopoverTrigger id="columns-btn" class="btn"
@@ -349,13 +339,21 @@ function color(key, value) {
     </div>
     <div
       v-if="selectedCodes.size"
-      class="compare-actions bottom-compare-actions flex items-center gap-2"
+      class="compare-actions flex items-center gap-2"
       role="group"
       :aria-label="labels.compareSelected"
     >
-      <span class="muted">{{ labels.selectionCount.replace('{count}', selectedCodes.size) }}</span>
-      <a class="btn" :href="compareHref">{{ labels.compareSelected }}</a>
-      <button class="btn" type="button" @click="clearCompare">{{ labels.clearSelection }}</button>
+      <span class="visually-hidden" aria-live="polite">{{
+        labels.selectionCount.replace('{count}', selectedCodes.size)
+      }}</span>
+      <a class="btn btn-primary" :href="compareHref">
+        <span v-html="icon('arrow-left-right', { size: 15 })"></span>
+        {{ labels.compareSelected }} ({{ selectedCodes.size }})
+      </a>
+      <button class="btn" type="button" @click="clearCompare">
+        <span v-html="icon('x', { size: 15 })"></span>
+        {{ labels.clearSelection }}
+      </button>
     </div>
     <div class="pager flex flex-wrap items-center gap-2">
       <span id="count" aria-live="polite" class="muted">{{
@@ -417,11 +415,22 @@ function color(key, value) {
   display: flex;
 }
 .compare-actions {
-  margin-left: auto;
+  position: fixed;
+  bottom: calc(16px + var(--tabbar-h));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  padding: 7px;
+  background: var(--surface);
+  border: 1px solid var(--rule-strong);
+  border-radius: 12px;
+  box-shadow: var(--shadow-pop);
 }
-.bottom-compare-actions {
-  justify-content: flex-end;
-  margin-top: 12px;
+.compare-actions span {
+  display: flex;
+}
+.compare-actions + .pager {
+  margin-bottom: calc(80px + env(safe-area-inset-bottom));
 }
 :global(.columns-pop) {
   z-index: 100;
@@ -457,7 +466,7 @@ function color(key, value) {
   border-radius: 5px;
 }
 .columns-pop input {
-  accent-color: var(--accent);
+  --accent: var(--grid-orange);
 }
 .columns-pop label:hover,
 .tbl tbody tr:hover {
@@ -469,24 +478,26 @@ function color(key, value) {
 }
 .tbl td,
 .tbl th {
-  padding: 0 9px;
+  padding: 0 6px;
   vertical-align: middle;
   white-space: nowrap;
 }
 .tbl td {
   height: 32px;
 }
-.tbl th {
+.tbl thead th {
   height: 36px;
+  background: color-mix(in srgb, var(--panel) 94%, var(--ink));
+  color: var(--ink-2);
 }
 .tbl td > span {
   display: block;
-  max-width: 16rem;
+  max-width: clamp(10rem, 15vw, 18rem);
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .tbl td.sector span {
-  max-width: 12rem;
+  max-width: clamp(8rem, 13vw, 14rem);
 }
 .tbl td.code,
 .tbl th:first-child {
@@ -502,7 +513,7 @@ function color(key, value) {
   width: 14px;
   height: 14px;
   margin: 0 7px 0 0;
-  accent-color: var(--accent);
+  --accent: var(--grid-orange);
   vertical-align: -2px;
   cursor: pointer;
 }
@@ -544,7 +555,7 @@ function color(key, value) {
   align-items: center;
   justify-content: center;
   min-width: 12px;
-  color: var(--faint);
+  color: color-mix(in srgb, var(--faint) 65%, var(--muted));
 }
 .sort-indicator svg {
   display: block;
@@ -560,8 +571,11 @@ th[aria-sort] .sort,
 .tbl .sort:hover {
   color: var(--ink);
 }
+.sort-indicator .sort-pair {
+  stroke-width: 1;
+}
 th[aria-sort] .sort-indicator {
-  color: var(--accent);
+  color: var(--grid-orange);
 }
 .tbl .range {
   padding: 4px 10px;
@@ -583,14 +597,19 @@ th[aria-sort] .sort-indicator {
   font-size: 18px;
   padding: 0;
 }
+@media (min-width: 1200px) and (max-width: 1320px) {
+  .tbl td,
+  .tbl th {
+    padding-inline: 5px;
+  }
+}
 @media (max-width: 719px) {
   .toolbar {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .search,
-  .actions,
-  .compare-actions {
+  .actions {
     grid-column: 1 / -1;
   }
   .toolbar > :nth-child(2) {
@@ -599,13 +618,9 @@ th[aria-sort] .sort-indicator {
   .toolbar :deep(.btn) {
     flex: 1;
   }
-  .compare-actions {
-    flex-wrap: wrap;
-    margin-left: 0;
-  }
-  .tbl td,
-  .tbl th {
-    padding-inline: 6px;
+  .compare-actions .btn {
+    padding-inline: 8px;
+    gap: 5px;
   }
   .tbl td.name span {
     max-width: 6.5rem;

@@ -53,7 +53,7 @@ const pageData = {
   },
   exportCsv: m.export_csv(),
   compareHref: localizeHref('/compare/', locale),
-  compareSelected: m.compare_selected(),
+  compareSelected: m.nav_compare(),
   clearSelection: m.compare_clear_selection(),
   selectionCount: m.compare_selection_count({ count: '{count}', max: MAX_COMPARE_ITEMS }),
   selectStock: m.compare_select_stock({ code: '{code}' }),
@@ -73,9 +73,15 @@ const pageData = {
 ---
 
 <Base title="Saham ID" description={m.site_description()} section="stocks">
-  <div class="intro">
+  <div class="intro stock-intro">
     <h1 class="page-title">{m.home_title()}</h1>
     <p class="lede">{m.home_lede()}</p>
   </div>
   <StockGrid client:only="vue" stocks={stocks} labels={pageData} />
 </Base>
+
+<style is:global>
+  body:has(.stock-intro) {
+    --page-max: 1600px;
+  }
+</style>

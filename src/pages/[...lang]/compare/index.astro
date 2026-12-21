@@ -526,24 +526,27 @@ const pageData = {
   }
 
   .compare-chart-tip {
-    width: min(290px, 100%);
+    width: min(260px, 100%);
+    padding: var(--s-2) var(--s-3);
+    line-height: 1.35;
   }
 
   .compare-tip-heading,
   .chart-tip .compare-tip-row {
     display: grid;
-    grid-template-columns: 9px minmax(0, 1fr) 65px 70px;
-    gap: 6px;
+    grid-template-columns: 8px minmax(0, 1fr) 62px 66px;
+    gap: 5px;
     align-items: center;
     text-align: right;
-    line-height: 1.8;
+    line-height: 1.35;
   }
 
   .compare-tip-heading {
     color: var(--muted);
     font-size: var(--fs-xs);
     border-bottom: 1px solid var(--rule);
-    margin-bottom: 3px;
+    margin-bottom: 2px;
+    padding-bottom: 2px;
   }
 
   .compare-tip-series {
@@ -552,13 +555,19 @@ const pageData = {
   }
 
   .compare-tip-row .tip-label {
+    min-width: 0;
     text-align: left;
     font-weight: var(--fw-strong);
   }
 
+  .compare-tip-row .compare-tip-number,
+  .compare-tip-row .tip-change {
+    white-space: nowrap;
+  }
+
   .compare-tip-row .key-box {
-    width: 9px;
-    height: 9px;
+    width: 8px;
+    height: 8px;
     border-radius: 50%;
   }
 
