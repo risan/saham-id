@@ -2,7 +2,9 @@
 import Base from '../../../layouts/Base.astro';
 import { CHART_RANGES, MAX_COMPARE_ITEMS } from '../../../lib/compare.js';
 import { localePaths } from '../../../lib/i18n.js';
-import { icon } from '../../../lib/icons.js';
+import { allIndices, allStocks } from '../../../lib/data.js';
+import CompareCombo from '../../../components/CompareCombo.vue';
+import '../../../styles/grid.css';
 import * as m from '../../../paraglide/messages.js';
 
 export const getStaticPaths = () => localePaths();
@@ -21,14 +23,35 @@ const RANGE_LABELS = {
 const pageData = {
   locale,
   maxItems: MAX_COMPARE_ITEMS,
+  catalog: [
+    ...allIndices().map(({ id, code, name }) => ({
+      id,
+      code: code === 'COMPOSITE' ? 'IHSG' : code,
+      kind: 'index',
+      name,
+      sector: m.compare_indices_group(),
+    })),
+    ...allStocks().map(({ code, name }) => ({
+      id: code,
+      code,
+      kind: 'stock',
+      name,
+      sector: m.compare_stocks_group(),
+    })),
+  ],
   labels: {
-    indicesGroup: m.compare_indices_group(),
-    stocksGroup: m.compare_stocks_group(),
     maxNotice: m.compare_max_notice({ max: MAX_COMPARE_ITEMS }),
     empty: m.compare_empty(),
     loading: m.compare_loading(),
     stockKind: m.compare_kind_stock(),
     indexKind: m.compare_kind_index(),
+    search: m.compare_picker_label(),
+    placeholder: m.compare_picker_placeholder(),
+    clearSearch: m.clear_search(),
+    noMatches: m.compare_no_matches(),
+    tooltipSeries: m.compare_col_item(),
+    tooltipValue: m.compare_tooltip_value(),
+    tooltipReturn: m.compare_col_return(),
   },
 };
 ---
@@ -42,12 +65,7 @@ const pageData = {
   <section class="picker">
     <div class="picker-bar">
       <div class="picker-field">
-        <label class="search">
-          <span class="visually-hidden">{m.compare_picker_label()}</span>
-          <Fragment set:html={icon('search', { size: 15 })} />
-          <input id="picker-input" type="search" placeholder={m.compare_picker_placeholder()} autocomplete="off" spellcheck="false" />
-        </label>
-        <ul class="picker-results" id="picker-results" hidden></ul>
+        <CompareCombo client:only="vue" />
       </div>
       <div class="quick-picks">
         <span class="muted small">{m.compare_quick_picks()}</span>
@@ -94,7 +112,7 @@ const pageData = {
     </div>
   </section>
 
-  <script id="compare-data" type="application/json" set:html={JSON.stringify(pageData)} />
+  <script id="compare-data" type="application/json" set:html={JSON.stringify(pageData).replaceAll('<', '\\u003c')} />
   <script>
     import uPlot from 'uplot';
     import 'uplot/dist/uPlot.min.css';
@@ -102,8 +120,6 @@ const pageData = {
     import { formatDate, formatNumber, formatPercent } from '../../../lib/format.js';
 
     const config = JSON.parse(document.getElementById('compare-data').textContent);
-    const input = document.getElementById('picker-input');
-    const resultsEl = document.getElementById('picker-results');
     const chipsEl = document.getElementById('selected-chips');
     const noteEl = document.getElementById('picker-note');
     const emptyEl = document.getElementById('compare-empty');
@@ -120,9 +136,10 @@ const pageData = {
       .filter(Boolean)
       .slice(0, config.maxItems);
 
-    let catalog = [];
+    const catalog = config.catalog;
     const seriesCache = new Map();
     let plot;
+    let renderVersion = 0;
 
     function palette() {
       const style = getComputedStyle(document.documentElement);
@@ -159,6 +176,124 @@ const pageData = {
       return catalog.find((item) => item.id === upper || item.id === lower);
     }
 
+    function attachChartTooltip(chart, dates, series, colors) {
+      const tip = document.createElement('div');
+
+      tip.className = 'chart-tip compare-chart-tip';
+      tip.setAttribute('role', 'tooltip');
+      tip.hidden = true;
+      chartEl.querySelector('.compare-chart-tip')?.remove();
+      chartEl.append(tip);
+
+      let active = false;
+      let touchTimer;
+
+      function hide() {
+        active = false;
+        tip.hidden = true;
+      }
+
+      function makeCell(className, text) {
+        const cell = document.createElement('span');
+
+        cell.className = className;
+        cell.textContent = text;
+
+        return cell;
+      }
+
+      function update() {
+        const index = chart.cursor.idx;
+
+        if (!active || index === null || index === undefined || !dates[index]) {
+          tip.hidden = true;
+
+          return;
+        }
+
+        const date = document.createElement('div');
+
+        date.className = 'tip-date';
+        date.textContent = formatDate(dates[index], config.locale);
+
+        const heading = document.createElement('div');
+
+        heading.className = 'compare-tip-heading';
+        heading.append(
+          makeCell('compare-tip-series', config.labels.tooltipSeries),
+          makeCell('compare-tip-value', config.labels.tooltipValue),
+          makeCell('compare-tip-return', config.labels.tooltipReturn),
+        );
+
+        const rows = series.map((item, seriesIndex) => {
+          const value = item.values[index];
+          const row = document.createElement('div');
+          const swatch = document.createElement('span');
+
+          row.className = 'tip-row compare-tip-row';
+          swatch.className = 'key-box';
+          swatch.style.background = colors[seriesIndex % colors.length];
+
+          const valueText = value === null ? '-' : formatNumber(value, config.locale, 2);
+          const returnRatio = value === null ? null : value / 100 - 1;
+          const returnText = returnRatio === null ? '-' : formatPercent(returnRatio, config.locale);
+          const returnClass = returnRatio > 0 ? 'pos' : returnRatio < 0 ? 'neg' : '';
+
+          row.append(
+            swatch,
+            makeCell('tip-label', item.label),
+            makeCell('compare-tip-number', valueText),
+            makeCell(`tip-change ${returnClass}`, returnText),
+          );
+
+          return row;
+        });
+
+        tip.replaceChildren(date, heading, ...rows);
+        tip.style.maxWidth = `${Math.max(160, chartEl.clientWidth - 16)}px`;
+        tip.hidden = false;
+
+        const anchorLeft = chart.over.offsetLeft + (chart.cursor.left ?? 0);
+        const anchorTop = chart.over.offsetTop + (chart.cursor.top ?? 0);
+        const proposedLeft = anchorLeft + tip.offsetWidth + 16 > chartEl.clientWidth
+          ? anchorLeft - tip.offsetWidth - 12
+          : anchorLeft + 12;
+        const proposedTop = anchorTop + tip.offsetHeight + 16 > chartEl.clientHeight
+          ? anchorTop - tip.offsetHeight - 12
+          : anchorTop + 12;
+        const maxLeft = Math.max(8, chartEl.clientWidth - tip.offsetWidth - 8);
+        const maxTop = Math.max(8, chartEl.clientHeight - tip.offsetHeight - 8);
+
+        tip.style.left = `${Math.min(Math.max(proposedLeft, 8), maxLeft)}px`;
+        tip.style.top = `${Math.min(Math.max(proposedTop, 8), maxTop)}px`;
+      }
+
+      chart.over.addEventListener('pointerenter', () => {
+        active = true;
+      });
+      chart.over.addEventListener('pointerleave', (event) => {
+        if (event.pointerType !== 'touch') {
+          hide();
+        }
+      });
+      function touchCursor(event) {
+        if (event.pointerType !== 'touch') {
+          return;
+        }
+
+        active = true;
+        clearTimeout(touchTimer);
+        const bounds = chart.over.getBoundingClientRect();
+        chart.setCursor({ left: event.clientX - bounds.left, top: event.clientY - bounds.top });
+        touchTimer = setTimeout(hide, 4000);
+      }
+
+      chart.over.addEventListener('pointerdown', touchCursor);
+      chart.over.addEventListener('pointermove', touchCursor);
+      chart.over.addEventListener('pointercancel', hide);
+      chart.hooks.setCursor.push(update);
+    }
+
     async function loadSeries(item) {
       const key = `${item.kind}:${item.id}`;
 
@@ -178,7 +313,7 @@ const pageData = {
         ? (json.history ?? []).map((point) => ({ date: point.date, value: point.adj_close ?? point.close }))
         : (json.series ?? []);
 
-      const loaded = { id: item.id, kind: item.kind, label: item.label, points };
+      const loaded = { id: item.id, kind: item.kind, label: item.code, points };
 
       seriesCache.set(key, loaded);
 
@@ -198,11 +333,12 @@ const pageData = {
         li.className = 'chip';
         dot.className = 'chip-dot';
         dot.style.background = colors[index % colors.length];
-        text.textContent = item ? item.label : rawId;
+        text.textContent = item ? item.code : rawId;
         remove.type = 'button';
         remove.className = 'chip-x';
         remove.textContent = '×';
         remove.addEventListener('click', () => {
+          noteEl.textContent = '';
           selectedIds = selectedIds.filter((id) => id !== rawId);
           renderAll();
         });
@@ -213,52 +349,9 @@ const pageData = {
       }));
     }
 
-    function renderResults() {
-      const needle = input.value.trim().toLowerCase();
-
-      if (!needle) {
-        resultsEl.hidden = true;
-
-        return;
-      }
-
-      const matches = catalog
-        .filter((item) => item.id.toLowerCase().includes(needle) || item.label.toLowerCase().includes(needle) || item.name.toLowerCase().includes(needle))
-        .slice(0, 12);
-
-      if (matches.length === 0) {
-        resultsEl.hidden = true;
-
-        return;
-      }
-
-      resultsEl.replaceChildren(...matches.map((item) => {
-        const li = document.createElement('li');
-        const btn = document.createElement('button');
-
-        btn.type = 'button';
-        btn.textContent = `${item.label} — ${item.name} (${item.kind === 'stock' ? config.labels.stockKind : config.labels.indexKind})`;
-        btn.addEventListener('click', () => {
-          if (selectedIds.length >= config.maxItems) {
-            noteEl.textContent = config.labels.maxNotice;
-          } else if (!selectedIds.some((id) => id.toLowerCase() === item.id.toLowerCase())) {
-            selectedIds = [...selectedIds, item.id];
-            noteEl.textContent = '';
-          }
-
-          input.value = '';
-          resultsEl.hidden = true;
-          renderAll();
-        });
-
-        li.append(btn);
-
-        return li;
-      }));
-      resultsEl.hidden = false;
-    }
-
     async function renderAll() {
+      const version = ++renderVersion;
+
       syncUrl();
       renderChips();
 
@@ -281,6 +374,11 @@ const pageData = {
       emptyEl.hidden = false;
 
       const loaded = await Promise.all(resolved.map(loadSeries));
+
+      if (version !== renderVersion) {
+        return;
+      }
+
       const { dates, series } = rebaseSeries(loaded, range);
 
       if (dates.length < 2 || series.length === 0) {
@@ -309,6 +407,8 @@ const pageData = {
       plot = new uPlot({
         width: Math.max(chartEl.clientWidth, 260),
         height: 340,
+        hooks: { setCursor: [] },
+        legend: { show: false },
         axes: [
           { stroke: axisInk, grid: { stroke: gridRule, width: 1 } },
           { stroke: axisInk, grid: { stroke: gridRule, width: 1 }, size: 56 },
@@ -322,6 +422,8 @@ const pageData = {
           })),
         ],
       }, data, chartEl);
+
+      attachChartTooltip(plot, dates, series, colors);
 
       tbody.replaceChildren(...series.map((item, index) => {
         const tr = document.createElement('tr');
@@ -363,17 +465,19 @@ const pageData = {
       }));
     }
 
-    async function init() {
-      const [stocksRes, indicesRes] = await Promise.all([fetch('/api/stocks.json'), fetch('/api/indices.json')]);
-      const stocksJson = await stocksRes.json();
-      const indicesJson = await indicesRes.json();
+    function init() {
+      document.addEventListener('compare:add', (event) => {
+        const rawId = String(event.detail ?? '');
 
-      catalog = [
-        ...(indicesJson.indices ?? []).map((item) => ({ id: item.id, kind: 'index', label: item.code === 'COMPOSITE' ? 'IHSG' : item.code, name: item.name })),
-        ...(stocksJson.stocks ?? []).map((item) => ({ id: item.code, kind: 'stock', label: item.code, name: item.name })),
-      ];
+        if (selectedIds.length >= config.maxItems) {
+          noteEl.textContent = config.labels.maxNotice;
+        } else if (rawId && !selectedIds.some((id) => id.toLowerCase() === rawId.toLowerCase())) {
+          selectedIds = [...selectedIds, rawId];
+          noteEl.textContent = '';
+        }
 
-      input.addEventListener('input', renderResults);
+        renderAll();
+      });
 
       for (const btn of document.querySelectorAll('#compare-range button')) {
         btn.addEventListener('click', () => {
@@ -417,40 +521,45 @@ const pageData = {
   .picker-field {
     position: relative;
     flex: 1 1 320px;
-    max-width: 480px;
+    min-width: 0;
+    max-width: 680px;
   }
 
-  .picker-results {
-    position: absolute;
-    z-index: 20;
-    top: calc(100% + 4px);
-    left: 0;
-    right: 0;
-    list-style: none;
-    margin: 0;
-    padding: var(--s-1) 0;
-    border: 1px solid var(--rule-strong);
-    border-radius: var(--r-1);
-    background: var(--surface);
-    box-shadow: var(--shadow-pop);
-    max-height: 280px;
-    overflow-y: auto;
+  .compare-chart-tip {
+    width: min(290px, 100%);
   }
 
-  .picker-results button {
-    display: block;
-    width: 100%;
+  .compare-tip-heading,
+  .chart-tip .compare-tip-row {
+    display: grid;
+    grid-template-columns: 9px minmax(0, 1fr) 65px 70px;
+    gap: 6px;
+    align-items: center;
+    text-align: right;
+    line-height: 1.8;
+  }
+
+  .compare-tip-heading {
+    color: var(--muted);
+    font-size: var(--fs-xs);
+    border-bottom: 1px solid var(--rule);
+    margin-bottom: 3px;
+  }
+
+  .compare-tip-series {
+    grid-column: span 2;
     text-align: left;
-    border: 0;
-    background: none;
-    padding: var(--s-2) var(--s-3);
-    color: var(--ink);
-    font-size: var(--fs-sm);
-    cursor: pointer;
   }
 
-  .picker-results button:hover {
-    background: var(--accent-wash);
+  .compare-tip-row .tip-label {
+    text-align: left;
+    font-weight: var(--fw-strong);
+  }
+
+  .compare-tip-row .key-box {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
   }
 
   .quick-picks {

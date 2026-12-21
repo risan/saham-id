@@ -12,7 +12,7 @@ export const isLocale = (value) => LOCALES.includes(value);
 export const otherLocale = (locale) => (locale === DEFAULT_LOCALE ? 'en' : DEFAULT_LOCALE);
 
 // The pages of this site. JSON, CSV, and zip files are the same in every language, so their paths stay as they are.
-const PAGE_HREF = /^\/(?:[?#].*)?$|^\/(?:saham|api|download)\/[^.?#]*(?:[?#].*)?$/;
+const PAGE_HREF = /^\/(?:[?#].*)?$|^\/(?:saham|api|download|compare)\/[^.?#]*(?:[?#].*)?$/;
 
 export function localizeHref(href, locale) {
   if (locale === DEFAULT_LOCALE || !PAGE_HREF.test(href)) {

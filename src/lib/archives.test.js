@@ -15,6 +15,11 @@ test('listArchives builds valid zip archives under 24 MiB', () => {
   assert.ok(idx);
 
   for (const archive of archives) {
+    const group = archives.filter((item) => item.group === archive.group);
+    assert.equal(archive.total, group.length);
+    assert.equal(archive.part, group.indexOf(archive) + 1);
+    assert.equal(archive.name, group.length === 1 ? archive.group : `${archive.group}-${archive.part}`);
+
     const zip = zipArchive(archive);
 
     assert.ok(zip.length > 0);

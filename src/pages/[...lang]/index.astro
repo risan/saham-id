@@ -1,6 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import { allStocks, stockSummary } from '../../lib/data.js';
+import { MAX_COMPARE_ITEMS } from '../../lib/compare.js';
 import { localePaths, localizeHref } from '../../lib/i18n.js';
 import StockGrid from '../../components/StockGrid.vue';
 import '../../styles/grid.css';
@@ -45,7 +46,17 @@ const pageData = {
   status: m.filter_status(),
   all: m.filter_all(),
   chooseColumns: m.columns_toggle(),
+  columnGroups: {
+    company: m.columns_group_company(),
+    market: m.columns_group_market(),
+    fundamentals: m.columns_group_fundamentals(),
+  },
   exportCsv: m.export_csv(),
+  compareHref: localizeHref('/compare/', locale),
+  compareSelected: m.compare_selected(),
+  clearSelection: m.compare_clear_selection(),
+  selectionCount: m.compare_selection_count({ count: '{count}', max: MAX_COMPARE_ITEMS }),
+  selectStock: m.compare_select_stock({ code: '{code}' }),
   range: m.chart_range_label(),
   periods: { '3m': m.period_3m(), '1y': m.period_1y() },
   pageSize: m.page_size(),

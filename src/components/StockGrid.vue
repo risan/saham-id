@@ -3,6 +3,7 @@ import { computed, reactive, ref, shallowRef, watch, watchEffect } from 'vue';
 import { getCoreRowModel, getPaginationRowModel, getSortedRowModel, useVueTable } from '@tanstack/vue-table';
 import { PopoverRoot, PopoverTrigger, PopoverContent, PopoverPortal } from 'reka-ui';
 import { cellText, createStockSearch, filterRows, rowsToCsv } from '../lib/explorer.js';
+import { MAX_COMPARE_ITEMS } from '../lib/compare.js';
 import { icon } from '../lib/icons.js';
 import SectorCombo from './SectorCombo.vue';
 import StockCombo from './StockCombo.vue';
@@ -91,6 +92,18 @@ const cells = computed(() => visible.value.map(({ id, columnDef }) => ({ id, kin
 const rows = computed(() => table.getRowModel().rows);
 const trends = shallowRef(null);
 const period = ref(params.get('period') === '1y' ? '1y' : '3m');
+const selectedCodes = ref(new Set());
+const compareHref = computed(() => `${labels.compareHref}?items=${[...selectedCodes.value].join(',')}`);
+const columnIdsByGroup = {
+  company: ['code', 'name', 'sub_sector', 'status', 'sector', 'board', 'last_date'],
+  market: ['close', 'trend', 'change', 'volume', 'value', 'market_value', 'return_1y'],
+  fundamentals: ['pe_ratio', 'pb_ratio', 'roe', 'eps_ttm'],
+};
+const columnGroups = Object.entries(columnIdsByGroup).map(([id, ids]) => ({
+  id,
+  label: labels.columnGroups[id],
+  columns: table.getAllLeafColumns().filter((column) => ids.includes(column.id)),
+}));
 
 watch(
   () => table.getColumn('trend').getIsVisible(),
@@ -157,6 +170,22 @@ function exportCsv() {
   URL.revokeObjectURL(link.href);
 }
 
+function toggleCompare(code) {
+  const next = new Set(selectedCodes.value);
+
+  if (next.has(code)) {
+    next.delete(code);
+  } else if (next.size < MAX_COMPARE_ITEMS) {
+    next.add(code);
+  }
+
+  selectedCodes.value = next;
+}
+
+function clearCompare() {
+  selectedCodes.value = new Set();
+}
+
 function color(key, value) {
   if ((key === 'change' || key === 'return_1y') && value) {
     return value > 0 ? 'var(--up)' : 'var(--down)';
@@ -186,6 +215,16 @@ function color(key, value) {
         :options="options[key]"
         v-model="filters[key]"
       />
+      <div
+        v-if="selectedCodes.size"
+        class="compare-actions flex items-center gap-2"
+        role="group"
+        :aria-label="labels.compareSelected"
+      >
+        <span class="muted" aria-live="polite">{{ labels.selectionCount.replace('{count}', selectedCodes.size) }}</span>
+        <a class="btn" :href="compareHref">{{ labels.compareSelected }}</a>
+        <button class="btn" type="button" @click="clearCompare">{{ labels.clearSelection }}</button>
+      </div>
       <div class="actions flex items-center gap-2">
         <PopoverRoot>
           <PopoverTrigger id="columns-btn" class="btn"
@@ -199,15 +238,20 @@ function color(key, value) {
               :collision-padding="10"
               :aria-label="labels.chooseColumns"
             >
-              <label v-for="column in table.getAllLeafColumns()" :key="column.id" class="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  :disabled="!column.getCanHide()"
-                  :checked="column.getIsVisible()"
-                  @change="column.toggleVisibility()"
-                />
-                {{ column.columnDef.header }}
-              </label>
+              <div class="columns-grid">
+                <section v-for="group in columnGroups" :key="group.id" class="column-group">
+                  <h3>{{ group.label }}</h3>
+                  <label v-for="column in group.columns" :key="column.id" class="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      :disabled="!column.getCanHide()"
+                      :checked="column.getIsVisible()"
+                      @change="column.toggleVisibility()"
+                    />
+                    {{ column.columnDef.header }}
+                  </label>
+                </section>
+              </div>
             </PopoverContent>
           </PopoverPortal>
         </PopoverRoot>
@@ -245,10 +289,21 @@ function color(key, value) {
                 </button>
               </div>
               <button v-else class="sort" @click="col.toggleSorting()">
-                {{ col.columnDef.header
-                }}<span aria-hidden="true">{{
-                  col.getIsSorted() === 'desc' ? ' ↓' : col.getIsSorted() ? ' ↑' : ' ↕'
-                }}</span>
+                {{ col.columnDef.header }}
+                <span class="sort-indicator" aria-hidden="true">
+                  <svg v-if="!col.getIsSorted()" class="sort-pair" viewBox="0 0 14 14" focusable="false">
+                    <path d="m3.5 5 3.5-3 3.5 3M3.5 9l3.5 3 3.5-3" />
+                  </svg>
+                  <svg v-else class="sort-arrow" viewBox="0 0 14 14" focusable="false">
+                    <path
+                      :d="
+                        col.getIsSorted() === 'asc'
+                          ? 'M7 11V3M7 3 3.5 6.5M7 3l3.5 3.5'
+                          : 'M7 3v8m0 0 3.5-3.5M7 11 3.5 7.5'
+                      "
+                    />
+                  </svg>
+                </span>
               </button>
             </th>
           </tr>
@@ -261,7 +316,17 @@ function color(key, value) {
               :class="[id, { 'num mono': kind !== 'text' }]"
               :style="{ color: color(id, stock[id]) }"
             >
-              <a v-if="id === 'code'" class="mono" :href="labels.hrefBase + stock.code + '/'">{{ stock.code }}</a>
+              <template v-if="id === 'code'">
+                <input
+                  class="compare-checkbox"
+                  type="checkbox"
+                  :checked="selectedCodes.has(stock.code)"
+                  :disabled="!selectedCodes.has(stock.code) && selectedCodes.size >= MAX_COMPARE_ITEMS"
+                  :aria-label="labels.selectStock.replace('{code}', stock.code)"
+                  @change="toggleCompare(stock.code)"
+                />
+                <a class="mono" :href="labels.hrefBase + stock.code + '/'">{{ stock.code }}</a>
+              </template>
               <Sparkline
                 v-else-if="id === 'trend'"
                 :series="trends?.[stock.code]?.[period]"
@@ -281,6 +346,16 @@ function color(key, value) {
           </tr>
         </tbody>
       </table>
+    </div>
+    <div
+      v-if="selectedCodes.size"
+      class="compare-actions bottom-compare-actions flex items-center gap-2"
+      role="group"
+      :aria-label="labels.compareSelected"
+    >
+      <span class="muted">{{ labels.selectionCount.replace('{count}', selectedCodes.size) }}</span>
+      <a class="btn" :href="compareHref">{{ labels.compareSelected }}</a>
+      <button class="btn" type="button" @click="clearCompare">{{ labels.clearSelection }}</button>
     </div>
     <div class="pager flex flex-wrap items-center gap-2">
       <span id="count" aria-live="polite" class="muted">{{
@@ -341,9 +416,17 @@ function color(key, value) {
 .actions span {
   display: flex;
 }
+.compare-actions {
+  margin-left: auto;
+}
+.bottom-compare-actions {
+  justify-content: flex-end;
+  margin-top: 12px;
+}
 :global(.columns-pop) {
   z-index: 100;
   overflow-y: auto;
+  width: min(680px, calc(100vw - 20px));
   max-height: min(460px, var(--reka-popover-content-available-height));
   background: var(--surface);
   color: var(--ink);
@@ -352,6 +435,21 @@ function color(key, value) {
   padding: 5px;
   font-size: var(--fs-sm);
   box-shadow: var(--shadow-pop);
+}
+.columns-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.column-group {
+  min-width: 0;
+  padding: 6px;
+}
+.column-group h3 {
+  margin: 2px 4px 6px;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
 }
 .columns-pop label {
   padding: 6px 10px;
@@ -400,6 +498,17 @@ function color(key, value) {
 .tbl td.code {
   background: var(--surface);
 }
+.grid-explorer .tbl .compare-checkbox {
+  width: 14px;
+  height: 14px;
+  margin: 0 7px 0 0;
+  accent-color: var(--accent);
+  vertical-align: -2px;
+  cursor: pointer;
+}
+.grid-explorer .tbl .compare-checkbox:disabled {
+  cursor: not-allowed;
+}
 .tbl tr:hover td.code {
   background: var(--panel);
 }
@@ -417,17 +526,41 @@ function color(key, value) {
   padding: 0;
 }
 .sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   height: 34px;
   text-transform: inherit;
   letter-spacing: inherit;
 }
-.sort span {
+.tbl th:first-child .sort {
+  padding-left: 21px;
+}
+.range:hover {
+  color: var(--accent);
+}
+.sort-indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 12px;
   color: var(--faint);
 }
+.sort-indicator svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 th[aria-sort] .sort,
-th[aria-sort] .sort span,
-.sort:hover,
-.range:hover {
+.tbl .sort:hover {
+  color: var(--ink);
+}
+th[aria-sort] .sort-indicator {
   color: var(--accent);
 }
 .tbl .range {
@@ -456,7 +589,8 @@ th[aria-sort] .sort span,
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .search,
-  .actions {
+  .actions,
+  .compare-actions {
     grid-column: 1 / -1;
   }
   .toolbar > :nth-child(2) {
@@ -464,6 +598,10 @@ th[aria-sort] .sort span,
   }
   .toolbar :deep(.btn) {
     flex: 1;
+  }
+  .compare-actions {
+    flex-wrap: wrap;
+    margin-left: 0;
   }
   .tbl td,
   .tbl th {
@@ -474,6 +612,16 @@ th[aria-sort] .sort span,
   }
   .pager {
     justify-content: center;
+  }
+}
+@media (max-width: 560px) {
+  .columns-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 360px) {
+  .columns-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

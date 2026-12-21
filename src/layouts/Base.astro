@@ -88,9 +88,9 @@ const themeLabel = (mode) => m.theme_label({ mode });
             data-label-light={themeLabel(m.theme_light())}
             data-label-dark={themeLabel(m.theme_dark())}
           >
-            <span class="theme-icon" data-icon="system"><Fragment set:html={icon('monitor', { size: 16 })} /></span>
-            <span class="theme-icon" data-icon="light" hidden><Fragment set:html={icon('sun', { size: 16 })} /></span>
-            <span class="theme-icon" data-icon="dark" hidden><Fragment set:html={icon('moon', { size: 16 })} /></span>
+            <span class="theme-icon theme-icon-system" set:html={icon('monitor', { size: 16 })} />
+            <span class="theme-icon theme-icon-light" set:html={icon('sun', { size: 16 })} />
+            <span class="theme-icon theme-icon-dark" set:html={icon('moon', { size: 16 })} />
           </button>
           <nav class="seg lang-switch" aria-label={m.language_label()}>
             {LOCALES.map((target) => (
@@ -168,10 +168,6 @@ const themeLabel = (mode) => m.theme_label({ mode });
 
         toggle.setAttribute('aria-label', label);
         toggle.setAttribute('title', label);
-
-        for (const el of toggle.querySelectorAll('.theme-icon')) {
-          el.hidden = el.dataset.icon !== mode;
-        }
       }
 
       function remember(mode) {

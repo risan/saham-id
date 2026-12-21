@@ -78,7 +78,7 @@ function splitUntilZipFits(files) {
   return [...splitUntilZipFits(files.slice(0, middle)), ...splitUntilZipFits(files.slice(middle))];
 }
 
-function addSplitArchives(prefix, label, dir) {
+function addSplitArchives(prefix, dir) {
   const files = collectFiles(dir);
 
   if (files.length === 0) {
@@ -89,7 +89,9 @@ function addSplitArchives(prefix, label, dir) {
 
   return parts.map(({ files: partFiles, zip }, index) => ({
     name: parts.length === 1 ? prefix : `${prefix}-${index + 1}`,
-    description: parts.length === 1 ? label : `${label} (part ${index + 1} of ${parts.length})`,
+    group: prefix,
+    part: index + 1,
+    total: parts.length,
     files: partFiles,
     zip,
     bytes: zip.length,
@@ -106,13 +108,13 @@ export function listArchives() {
     ].filter((file) => existsSync(file));
 
     const groups = [
-      idxMeta.length > 0 ? { name: 'idx', description: 'data/idx/stocks.csv and data/stock-codes.csv', files: idxMeta } : null,
-      ...addSplitArchives('idx-prices', 'data/idx/prices/ (IDX daily prices)', path.join(DATA_DIR, 'idx', 'prices')),
-      ...addSplitArchives('yahoo-prices', 'data/yahoo/prices/ (Yahoo Finance daily history)', path.join(DATA_DIR, 'yahoo', 'prices')),
-      ...addSplitArchives('corporate-actions', 'data/corporate-actions/ (dividends and splits)', path.join(DATA_DIR, 'corporate-actions')),
-      ...addSplitArchives('indices', 'data/indices/ (IDX index levels)', path.join(DATA_DIR, 'indices')),
-      ...addSplitArchives('financials', 'data/financials/ (quarterly and annual financial reports)', path.join(DATA_DIR, 'financials')),
-      ...addSplitArchives('shareholders', 'data/shareholders/ (public float and KSEI investor types)', path.join(DATA_DIR, 'shareholders')),
+      idxMeta.length > 0 ? { name: 'idx', group: 'idx', part: 1, total: 1, files: idxMeta } : null,
+      ...addSplitArchives('idx-prices', path.join(DATA_DIR, 'idx', 'prices')),
+      ...addSplitArchives('yahoo-prices', path.join(DATA_DIR, 'yahoo', 'prices')),
+      ...addSplitArchives('corporate-actions', path.join(DATA_DIR, 'corporate-actions')),
+      ...addSplitArchives('indices', path.join(DATA_DIR, 'indices')),
+      ...addSplitArchives('financials', path.join(DATA_DIR, 'financials')),
+      ...addSplitArchives('shareholders', path.join(DATA_DIR, 'shareholders')),
     ].filter(Boolean);
 
     cachedArchives = groups.map((archive) => {

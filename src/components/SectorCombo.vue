@@ -73,7 +73,9 @@ function clear() {
           @click="clear"
           v-html="icon('x', { size: 15 })"
         ></button>
-        <ComboboxTrigger :aria-label="label" v-html="icon('chevron-down', { size: 16 })" />
+        <ComboboxTrigger :aria-label="label">
+          <span class="flex" v-html="icon('chevron-down', { size: 16 })"></span>
+        </ComboboxTrigger>
       </ComboboxAnchor>
       <ComboboxPortal>
         <ComboboxContent class="combo-menu sector-menu" position="popper" :side-offset="5" :collision-padding="8">

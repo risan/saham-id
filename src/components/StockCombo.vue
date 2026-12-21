@@ -59,7 +59,9 @@ function choose(item) {
         @click="search('')"
         v-html="icon('x', { size: 15 })"
       ></button>
-      <ComboboxTrigger :aria-label="labels.search" v-html="icon('chevron-down', { size: 16 })" />
+      <ComboboxTrigger :aria-label="labels.search">
+        <span class="flex" v-html="icon('chevron-down', { size: 16 })"></span>
+      </ComboboxTrigger>
     </ComboboxAnchor>
     <ComboboxPortal>
       <ComboboxContent class="combo-menu stock-menu" position="popper" :side-offset="5" :collision-padding="8">
@@ -73,7 +75,7 @@ function choose(item) {
         >
           <ComboboxItem class="combo-option stock-option" :value="option" :text-value="option.code">
             <strong class="mono">{{ option.code }}</strong>
-            <span class="stock-name">{{ option.name }}</span>
+            <span v-if="option.name !== option.code" class="stock-name">{{ option.name }}</span>
             <span class="stock-sector muted">{{ option.sector }}</span>
             <span v-if="option.code === stock" aria-hidden="true">✓</span>
           </ComboboxItem>
@@ -113,7 +115,7 @@ function choose(item) {
   margin-left: auto;
 }
 @media (max-width: 719px) {
-  .stock-option .stock-sector {
+  .stock-option .stock-name + .stock-sector {
     display: none;
   }
 }

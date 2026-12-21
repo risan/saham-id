@@ -4,6 +4,13 @@
 @source "../components";
 
 /* Reka portals render outside the components' scoped styles. */
+.combo-menu,
+.columns-pop,
+.grid-select__viewport {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--muted) 58%, transparent) transparent;
+}
+
 .combo-menu {
   z-index: 100;
   min-width: var(--reka-combobox-trigger-width);
