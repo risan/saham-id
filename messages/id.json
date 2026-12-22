@@ -91,7 +91,6 @@
   "stock_holders_title": "Catatan kepemilikan",
   "stock_holders_note": "Setiap baris mencantumkan sumber dan tanggalnya. Tanggal profil IDX mengikuti hari pengambilan karena sumber tidak mencantumkan tanggal publikasi.",
   "stock_named_disclosure_unavailable": "Sumber hanya mencantumkan jumlah per kategori. Nama pemegang saham utama tidak tersedia.",
-  "stock_data_links": "Data mentah",
   "download_stock_json": "JSON ({code})",
   "download_stock_csv": "Riwayat harga CSV ({code})",
   "col_date": "Tanggal",

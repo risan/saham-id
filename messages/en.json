@@ -91,7 +91,6 @@
   "stock_holders_title": "Holder records",
   "stock_holders_note": "Each row shows its source and date. IDX profile dates use the fetch day because the source omits a publication date.",
   "stock_named_disclosure_unavailable": "The source reports totals by category only. Major shareholders are not named.",
-  "stock_data_links": "Raw data",
   "download_stock_json": "JSON ({code})",
   "download_stock_csv": "Price history CSV ({code})",
   "col_date": "Date",

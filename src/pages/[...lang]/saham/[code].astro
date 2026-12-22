@@ -172,8 +172,7 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
 
   {delisted && <p class="notice">{m.stock_delisted()}</p>}
 
-  <h2>{m.stock_figures()}</h2>
-  <dl class="figures metrics">
+  <dl class="figures metrics" aria-label={m.stock_figures()}>
     {figures.map(([label, value, movement]) => (
       <div>
         <dt>{label}</dt>
@@ -356,12 +355,6 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
       <dd>{websiteHref ? <a href={websiteHref} rel="noopener">{stock.website.replace(/^https?:\/\//i, '').replace(/\/$/, '')}</a> : '—'}</dd>
     </div>
   </dl>
-
-  <h2>{m.stock_data_links()}</h2>
-  <ul>
-    <li><a href={`/api/stocks/${stock.code}.json`} class="mono">/api/stocks/{stock.code}.json</a></li>
-    <li><a href={`/csv/prices/${stock.code}.csv`} class="mono">/csv/prices/{stock.code}.csv</a></li>
-  </ul>
 
   <script>
     import uPlot from 'uplot';
@@ -646,7 +639,7 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
     border: 1px solid var(--rule);
     border-radius: 8px;
     background: var(--rule);
-    margin: var(--s-3) 0 var(--s-6);
+    margin: var(--s-2) 0 var(--s-4);
   }
 
   .metrics {
@@ -654,7 +647,7 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
   }
 
   .figures > div {
-    padding: 10px 14px;
+    padding: 7px 12px;
     background: var(--surface);
   }
 
@@ -664,7 +657,7 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
   }
 
   .figures dd {
-    margin: 3px 0 0;
+    margin: 1px 0 0;
     font-size: var(--fs-sm);
     line-height: 1.35;
     font-weight: var(--fw-strong);
@@ -688,7 +681,7 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
     }
 
     .figures > div {
-      padding: 8px 10px;
+      padding: 6px 10px;
     }
   }
 
