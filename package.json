@@ -39,6 +39,7 @@
     "vue": "^3.5.48"
   },
   "devDependencies": {
+    "@inlang/plugin-message-format": "4.4.0",
     "@tailwindcss/vite": "^4.3.5",
     "cf": "1.0.0",
     "oxfmt": "^0.83.0",
