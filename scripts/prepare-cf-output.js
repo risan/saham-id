@@ -158,7 +158,7 @@ async function readModules(sourcePath) {
     const source = await readFile(file, 'utf8');
     modules.set(name, source);
 
-    for (const [, specifier] of source.matchAll(/^\s*(?:import|export)\s(?:[^'";]*\sfrom\s+)?['"]([^'"]+)['"]/gm)) {
+    for (const [, specifier] of source.matchAll(/^\s*(?:import\b|export\s*[{*])[^'";=]*['"]([^'"]+)['"]/gm)) {
       if (!specifier.startsWith('.')) {
         throw new Error(`The Worker may only import files, not the package ${specifier}.`);
       }

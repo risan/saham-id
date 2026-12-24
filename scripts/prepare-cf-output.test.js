@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
 import { prepareBuildOutput } from './prepare-cf-output.js';
 
 async function makeProject(toml = `
@@ -38,7 +39,7 @@ test('creates a self-contained v1 Build Output from the project config', async (
   const root = await makeProject();
   t.after(() => fs.rm(root, { recursive: true, force: true }));
 
-  const result = await prepareBuildOutput(root);
+  const result = await prepareBuildOutput(root, {});
   const versionRoot = path.join(root, '.cloudflare', 'output', 'v1');
   const rootConfig = JSON.parse(await fs.readFile(path.join(versionRoot, 'config.json'), 'utf8'));
   const workerConfig = JSON.parse(await fs.readFile(path.join(versionRoot, 'workers', 'default', 'worker.config.json'), 'utf8'));
@@ -76,7 +77,7 @@ test('packs the files that the Worker imports, each once', async (t) => {
   const root = await makeProject();
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   const files = {
-    'worker.js': "import { a } from './lib/a.js';\nexport { b } from './lib/b.js';\nexport default { a };\n",
+    'worker.js': "import{a}from'./lib/a.js';\nexport { b } from './lib/b.js';\nexport default { a };\n",
     'lib/a.js': 'import {\n  b,\n} from "./b.js";\nexport const a = b;\n',
     'lib/b.js': "export const b = 'from';\n",
   };
@@ -86,7 +87,7 @@ test('packs the files that the Worker imports, each once', async (t) => {
     await fs.writeFile(path.join(root, 'src', name), source);
   }
 
-  await prepareBuildOutput(root);
+  await prepareBuildOutput(root, {});
   const worker = path.join(root, '.cloudflare', 'output', 'v1', 'workers', 'default');
   const { manifest } = JSON.parse(await fs.readFile(path.join(worker, 'worker.config.json'), 'utf8'));
 
@@ -94,9 +95,29 @@ test('packs the files that the Worker imports, each once', async (t) => {
   assert.equal(await fs.readFile(path.join(worker, 'bundle', 'lib', 'a.js'), 'utf8'), files['lib/a.js']);
 
   for (const specifier of ['some-package', 'node:fs', '../dist/index.js']) {
-    await fs.writeFile(path.join(root, 'src', 'worker.js'), `import x from '${specifier}';\n`);
-    await assert.rejects(prepareBuildOutput(root), /may only import/);
+    for (const source of [`import x from '${specifier}';\n`, `export * from"${specifier}";\n`, `import '${specifier}';\n`]) {
+      await fs.writeFile(path.join(root, 'src', 'worker.js'), source);
+      await assert.rejects(prepareBuildOutput(root, {}), /may only import/);
+    }
   }
+});
+
+test('packs the real Worker with everything that it needs to start', async (t) => {
+  const root = await makeProject();
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  await fs.cp(new URL('../src/worker.js', import.meta.url), path.join(root, 'src', 'worker.js'));
+
+  for (const folder of ['lib', 'vendor']) {
+    await fs.cp(new URL(`../src/${folder}`, import.meta.url), path.join(root, 'src', folder), { recursive: true });
+  }
+
+  await prepareBuildOutput(root, {});
+  const bundle = path.join(root, '.cloudflare', 'output', 'v1', 'workers', 'default', 'bundle');
+  await fs.writeFile(path.join(bundle, 'package.json'), '{"type":"module"}');
+  const { default: worker } = await import(pathToFileURL(path.join(bundle, 'index.js')).href);
+  const response = await worker.fetch(new Request('https://saham.risanb.com/api/x.json', { method: 'OPTIONS' }), {});
+
+  assert.equal(response.status, 204);
 });
 
 test('only the build of main in Workers Builds gives the Worker a release', async (t) => {
@@ -136,7 +157,7 @@ run_worker_first = ["/api/*", "/csv/*"]
 `);
   t.after(() => fs.rm(root, { recursive: true, force: true }));
 
-  await assert.rejects(prepareBuildOutput(root), /exactly one custom-domain route/);
+  await assert.rejects(prepareBuildOutput(root, {}), /exactly one custom-domain route/);
 });
 
 test('rejects configured variables rather than writing values into Build Output', async (t) => {
@@ -157,7 +178,7 @@ run_worker_first = ["/api/*", "/csv/*"]
 `);
   t.after(() => fs.rm(root, { recursive: true, force: true }));
 
-  await assert.rejects(prepareBuildOutput(root), /Unsupported Wrangler configuration fields/);
+  await assert.rejects(prepareBuildOutput(root, {}), /Unsupported Wrangler configuration fields/);
 });
 
 test('rejects a custom domain outside the exact production target', async (t) => {
@@ -177,6 +198,6 @@ run_worker_first = ["/api/*", "/csv/*"]
 `);
   t.after(() => fs.rm(root, { recursive: true, force: true }));
 
-  await assert.rejects(prepareBuildOutput(root), /exact production domain/);
+  await assert.rejects(prepareBuildOutput(root, {}), /exact production domain/);
   await assert.rejects(fs.access(path.join(root, '.cloudflare', 'output', 'v1')));
 });

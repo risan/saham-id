@@ -128,7 +128,7 @@ A report holds the error and its stack, the page address without the part after 
 
 The build makes source maps, so that a report shows the original file and line. A build of `main` in Workers Builds uploads them with the build secret `OOOPS_UPLOAD_TOKEN`, which only production builds may have. Every build then deletes the maps from `dist/`, because they are not public.
 
-Errors of the Worker go there too, from [`src/lib/worker-errors.js`](src/lib/worker-errors.js). Only the live Worker sends them, because `npm run cf:package` gives it a release only in a build of `main` in Workers Builds.
+Errors of the Worker go there too, from [`src/lib/worker-errors.js`](src/lib/worker-errors.js). Only the live Worker sends them, because `npm run cf:package` gives it a release only in a build of `main` in Workers Builds. After a deploy from your own computer they stop until the next such build.
 
 Do not edit `src/vendor/ooops`: a test compares it with its `manifest.json`. To update it, run `npm run export:app -- <this folder>/src/vendor/ooops` in a clean checkout of Ooops!.
 

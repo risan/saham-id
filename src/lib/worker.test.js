@@ -238,6 +238,7 @@ test('an error of the live Worker is reported, and still thrown', async (t) => {
   assert.deepEqual([requests, waiting], [[], []]);
 
   await assert.rejects(visit({ OOOPS_RELEASE: '0123456' }), /Budi/);
+  assert.equal(waiting.length, 1);
   await Promise.all(waiting);
   assert.equal(requests.length, 1);
   assert.match(requests[0].url, /^https:\/\/errors\.risanb\.com\/api\/ingest\?key=/);
