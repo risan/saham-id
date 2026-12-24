@@ -6,6 +6,8 @@ The Vue explorer uses TanStack Table for sorting, column visibility and paginati
 
 Astro runs Vite with Vue and Tailwind CSS. Tailwind utilities are scoped to the explorer components and the existing theme supplies colors and typography.
 
+This site, [reksadana-id](https://github.com/risan/reksadana-id) and [fx](https://github.com/risan/fx) have one design. These files are the same in all three, so change them in all three: `src/styles/global.css` (colors, type, spacing, controls), `src/styles/grid.css` (the explorer: table, sort icons, pager, compare bar), and `GridSelect.vue`, `GridPager.vue`, `SortButton.vue` and `Sparkline.vue` in `src/components`. `CompareBar.vue` is the same here and in reksadana-id.
+
 ## Table of Contents
 
 - [Get the Data](#get-the-data)

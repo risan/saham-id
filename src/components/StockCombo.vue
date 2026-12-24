@@ -42,6 +42,7 @@ function choose(item) {
       <span class="lens" v-html="icon('search', { size: 15 })"></span>
       <ComboboxInput
         id="q"
+        class="combo-search"
         type="text"
         :aria-label="labels.search"
         :placeholder="labels.placeholder"
@@ -54,6 +55,7 @@ function choose(item) {
         v-if="query || stock"
         type="button"
         id="clear-search"
+        class="combo-clear"
         :aria-label="labels.clearSearch"
         @mousedown.prevent
         @click="search('')"
