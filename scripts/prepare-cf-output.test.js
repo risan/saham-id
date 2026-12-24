@@ -72,6 +72,50 @@ test('creates a self-contained v1 Build Output from the project config', async (
   );
 });
 
+test('packs the files that the Worker imports, each once', async (t) => {
+  const root = await makeProject();
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const files = {
+    'worker.js': "import { a } from './lib/a.js';\nexport { b } from './lib/b.js';\nexport default { a };\n",
+    'lib/a.js': 'import {\n  b,\n} from "./b.js";\nexport const a = b;\n',
+    'lib/b.js': "export const b = 'from';\n",
+  };
+  await fs.mkdir(path.join(root, 'src', 'lib'));
+
+  for (const [name, source] of Object.entries(files)) {
+    await fs.writeFile(path.join(root, 'src', name), source);
+  }
+
+  await prepareBuildOutput(root);
+  const worker = path.join(root, '.cloudflare', 'output', 'v1', 'workers', 'default');
+  const { manifest } = JSON.parse(await fs.readFile(path.join(worker, 'worker.config.json'), 'utf8'));
+
+  assert.deepEqual(Object.keys(manifest.modules).sort(), ['index.js', 'lib/a.js', 'lib/b.js']);
+  assert.equal(await fs.readFile(path.join(worker, 'bundle', 'lib', 'a.js'), 'utf8'), files['lib/a.js']);
+
+  for (const specifier of ['some-package', 'node:fs', '../dist/index.js']) {
+    await fs.writeFile(path.join(root, 'src', 'worker.js'), `import x from '${specifier}';\n`);
+    await assert.rejects(prepareBuildOutput(root), /may only import/);
+  }
+});
+
+test('only the build of main in Workers Builds gives the Worker a release', async (t) => {
+  const root = await makeProject();
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const live = { WORKERS_CI: '1', WORKERS_CI_BRANCH: 'main', WORKERS_CI_COMMIT_SHA: '0123456789abcdef' };
+  const releaseWith = async (env) => {
+    await prepareBuildOutput(root, env);
+    const file = path.join(root, '.cloudflare', 'output', 'v1', 'workers', 'default', 'worker.config.json');
+
+    return JSON.parse(await fs.readFile(file, 'utf8')).env.OOOPS_RELEASE;
+  };
+
+  assert.deepEqual(await releaseWith(live), { type: 'text', value: '0123456' });
+  assert.equal(await releaseWith({ ...live, WORKERS_CI_BRANCH: 'a-change' }), undefined);
+  assert.equal(await releaseWith({ ...live, WORKERS_CI: undefined }), undefined);
+  assert.equal(await releaseWith({}), undefined);
+});
+
 test('rejects an additional route instead of omitting or widening its scope', async (t) => {
   const root = await makeProject(`
 name = "saham-id"
