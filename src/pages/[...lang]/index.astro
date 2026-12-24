@@ -73,14 +73,8 @@ const pageData = {
 ---
 
 <Base title="Saham ID" description={m.site_description()} section="stocks">
-  <div class="intro stock-intro">
+  <div class="intro grid-intro">
     <h1 class="page-title">{m.home_title()}</h1>
   </div>
   <StockGrid client:only="vue" stocks={stocks} labels={pageData} />
 </Base>
-
-<style is:global>
-  body:has(.stock-intro) {
-    --page-max: 1600px;
-  }
-</style>

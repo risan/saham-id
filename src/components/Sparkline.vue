@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue';
-import { sparklineGeometry } from '../lib/sparkline.js';
+import { sparklineGeometry } from '../lib/sparkline-geometry.js';
 
 const props = defineProps({
   series: {
@@ -10,6 +10,10 @@ const props = defineProps({
   label: {
     type: String,
     required: true,
+  },
+  title: {
+    type: String,
+    default: undefined,
   },
 });
 
@@ -23,7 +27,7 @@ const geometry = computed(() => sparklineGeometry(props.series));
 </script>
 
 <template>
-  <span class="sparkline" role="img" :aria-label="label">
+  <span class="sparkline" role="img" :aria-label="label" :title="title">
     <svg
       v-if="geometry"
       class="sparkline-chart"
@@ -33,8 +37,8 @@ const geometry = computed(() => sparklineGeometry(props.series));
       aria-hidden="true"
       :style="{ color: colors[geometry.tone] }"
     >
-      <polyline
-        :points="geometry.coordinates"
+      <path
+        :d="geometry.path"
         fill="none"
         stroke="currentColor"
         stroke-width="1.5"

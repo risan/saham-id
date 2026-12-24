@@ -57,6 +57,7 @@ function clear() {
       <ComboboxAnchor class="combo-anchor">
         <ComboboxInput
           id="sector"
+          class="combo-pick"
           type="text"
           :model-value="open ? term : selected"
           @update:model-value="term = $event"
@@ -68,6 +69,7 @@ function clear() {
           v-if="sector !== 'all' || term"
           type="button"
           id="clear-sector"
+          class="combo-clear"
           :aria-label="clearLabel"
           @mousedown.prevent
           @click="clear"
@@ -98,15 +100,6 @@ function clear() {
 .sector-root {
   width: 206px;
   min-width: 0;
-}
-#sector {
-  width: 100%;
-  padding: 0 30px 0 10px;
-  border-radius: 7px;
-  text-overflow: ellipsis;
-}
-#sector:has(+ #clear-sector) {
-  padding-right: 56px;
 }
 .sector-menu {
   width: max(252px, var(--reka-combobox-trigger-width));

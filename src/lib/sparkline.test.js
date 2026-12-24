@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildSparklineSeries, downsampleSeries, sparklineGeometry, subtractCalendarMonths } from './sparkline.js';
+import { buildSparklineSeries, downsampleSeries, subtractCalendarMonths } from './sparkline.js';
 
 test('calendar windows clamp at the end of shorter months', () => {
   assert.equal(subtractCalendarMonths('2026-05-31', 3), '2026-02-28');
@@ -49,13 +49,4 @@ test('downsampling preserves endpoints and caps the number of points', () => {
   assert.equal(sampled.length, 48);
   assert.equal(sampled[0], 1);
   assert.equal(sampled.at(-1), 250);
-});
-
-test('sparkline geometry handles gains, losses, flat prices, and missing data', () => {
-  assert.equal(sparklineGeometry([3, 5]).tone, 'gain');
-  assert.equal(sparklineGeometry([5, 3]).tone, 'loss');
-  assert.equal(sparklineGeometry([4, 4]).tone, 'flat');
-  assert.equal(sparklineGeometry([4, 4]).coordinates, '3,12 93,12');
-  assert.equal(sparklineGeometry([]), null);
-  assert.equal(sparklineGeometry(undefined), null);
 });

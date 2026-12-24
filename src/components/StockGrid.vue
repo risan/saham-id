@@ -5,10 +5,13 @@ import { PopoverRoot, PopoverTrigger, PopoverContent, PopoverPortal } from 'reka
 import { cellText, createStockSearch, filterRows, rowsToCsv } from '../lib/explorer.js';
 import { MAX_COMPARE_ITEMS } from '../lib/compare.js';
 import { icon } from '../lib/icons.js';
-import SectorCombo from './SectorCombo.vue';
-import StockCombo from './StockCombo.vue';
+import CompareBar from './CompareBar.vue';
+import GridPager from './GridPager.vue';
 import GridSelect from './GridSelect.vue';
+import SectorCombo from './SectorCombo.vue';
+import SortButton from './SortButton.vue';
 import Sparkline from './Sparkline.vue';
+import StockCombo from './StockCombo.vue';
 
 const { stocks, labels } = defineProps({ stocks: Array, labels: Object });
 const params = new URLSearchParams(location.search);
@@ -67,7 +70,6 @@ const suggestions = computed(() => filterRows(results.value, filters));
 const filtered = computed(() =>
   filters.stock ? suggestions.value.filter((stock) => stock.code === filters.stock) : suggestions.value,
 );
-const sizes = ['10', '25', '50', '100'].map((value) => ({ value, label: value }));
 const sort = columns.find((col) => col.enableSorting && col.id === params.get('sort'));
 const table = useVueTable({
   get data() {
@@ -86,7 +88,6 @@ const table = useVueTable({
   getPaginationRowModel: getPaginationRowModel(),
 });
 
-const pagination = computed(() => table.getState().pagination);
 const visible = computed(() => table.getVisibleLeafColumns());
 const cells = computed(() => visible.value.map(({ id, columnDef }) => ({ id, kind: columnDef.meta.kind })));
 const rows = computed(() => table.getRowModel().rows);
@@ -284,23 +285,7 @@ function color(key, value) {
                   {{ label }}
                 </button>
               </div>
-              <button v-else class="sort" @click="col.toggleSorting()">
-                {{ col.columnDef.header }}
-                <span class="sort-indicator" aria-hidden="true">
-                  <svg v-if="!col.getIsSorted()" class="sort-pair" viewBox="0 0 14 14" focusable="false">
-                    <path d="m3.5 5 3.5-3 3.5 3M3.5 9l3.5 3 3.5-3" />
-                  </svg>
-                  <svg v-else class="sort-arrow" viewBox="0 0 14 14" focusable="false">
-                    <path
-                      :d="
-                        col.getIsSorted() === 'asc'
-                          ? 'M7 11V3M7 3 3.5 6.5M7 3l3.5 3.5'
-                          : 'M7 3v8m0 0 3.5-3.5M7 11 3.5 7.5'
-                      "
-                    />
-                  </svg>
-                </span>
-              </button>
+              <SortButton v-else :column="col">{{ col.columnDef.header }}</SortButton>
             </th>
           </tr>
         </thead>
@@ -343,181 +328,20 @@ function color(key, value) {
         </tbody>
       </table>
     </div>
-    <Transition name="compare-bar">
-      <div
-        v-if="selectedCodes.size"
-        class="compare-actions flex items-center gap-2"
-        role="group"
-        :aria-label="labels.compareSelected"
-      >
-        <span class="visually-hidden" aria-live="polite">{{
-          labels.selectionCount.replace('{count}', selectedCodes.size)
-        }}</span>
-        <a class="btn btn-primary" :href="compareHref" data-pagepulse-click="Compare stocks">
-          <span v-html="icon('arrow-left-right', { size: 15 })"></span>
-          {{ labels.compareSelected }} ({{ selectedCodes.size }})
-        </a>
-        <button class="btn" type="button" @click="clearCompare">
-          <span v-html="icon('x', { size: 15 })"></span>
-          {{ labels.clearSelection }}
-        </button>
-      </div>
-    </Transition>
-    <div class="pager flex flex-wrap items-center gap-2">
-      <span id="count" aria-live="polite" class="muted">{{
-        labels.rowsShown.replace('{count}', filtered.length)
-      }}</span>
-      <GridSelect
-        id="size"
-        :label="labels.pageSize"
-        :options="sizes"
-        :model-value="String(pagination.pageSize)"
-        @update:model-value="table.setPageSize(Number($event))"
-      />
-      <div class="flex items-center gap-1">
-        <button
-          class="btn"
-          :aria-label="labels.first"
-          :disabled="!table.getCanPreviousPage()"
-          @click="table.firstPage()"
-        >
-          «
-        </button>
-        <button
-          class="btn"
-          :aria-label="labels.prev"
-          :disabled="!table.getCanPreviousPage()"
-          @click="table.previousPage()"
-        >
-          ‹
-        </button>
-        <span class="mono">{{ table.getPageCount() ? pagination.pageIndex + 1 : 0 }} / {{ table.getPageCount() }}</span>
-        <button class="btn" :aria-label="labels.next" :disabled="!table.getCanNextPage()" @click="table.nextPage()">
-          ›
-        </button>
-        <button class="btn" :aria-label="labels.last" :disabled="!table.getCanNextPage()" @click="table.lastPage()">
-          »
-        </button>
-      </div>
-    </div>
+    <CompareBar
+      :count="selectedCodes.size"
+      :href="compareHref"
+      :label="labels.compareSelected"
+      :clear-label="labels.clearSelection"
+      :status="labels.selectionCount.replace('{count}', selectedCodes.size)"
+      data-pagepulse-click="Compare stocks"
+      @clear="clearCompare"
+    />
+    <GridPager :table="table" :count="labels.rowsShown.replace('{count}', filtered.length)" :labels="labels" />
   </section>
 </template>
 
 <style scoped>
-.grid-explorer {
-  font-size: var(--fs-sm);
-}
-.toolbar,
-.pager {
-  margin: 12px 0;
-}
-.search {
-  min-width: 0;
-  flex: 1 1 240px;
-}
-.grid-explorer :deep(.btn),
-.table-scroll {
-  border-radius: 7px;
-}
-.actions span {
-  display: flex;
-}
-.compare-actions {
-  position: fixed;
-  bottom: calc(16px + var(--tabbar-h));
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 10;
-  padding: 10px;
-  background: color-mix(in srgb, var(--surface) 85%, transparent);
-  backdrop-filter: blur(8px);
-  border: 1px solid var(--rule-strong);
-  border-radius: 12px;
-  box-shadow: var(--shadow-pop);
-}
-.compare-actions .btn {
-  height: calc(var(--control-h) + 4px);
-  padding-inline: 14px;
-  font-size: 0.875rem;
-}
-.compare-bar-enter-active,
-.compare-bar-leave-active {
-  transition:
-    transform var(--t-base) var(--ease),
-    opacity var(--t-base) var(--ease);
-}
-.compare-bar-leave-active {
-  pointer-events: none;
-}
-.compare-bar-enter-from,
-.compare-bar-leave-to {
-  transform: translate(-50%, 16px);
-  opacity: 0;
-}
-.compare-actions span {
-  display: flex;
-}
-.compare-actions + .pager {
-  margin-bottom: calc(80px + env(safe-area-inset-bottom));
-}
-:global(.columns-pop) {
-  z-index: 100;
-  overflow-y: auto;
-  width: min(680px, calc(100vw - 20px));
-  max-height: min(460px, var(--reka-popover-content-available-height));
-  background: var(--surface);
-  color: var(--ink);
-  border: 1px solid var(--rule);
-  border-radius: 10px;
-  padding: 5px;
-  font-size: var(--fs-sm);
-  box-shadow: var(--shadow-pop);
-}
-.columns-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-.column-group {
-  min-width: 0;
-  padding: 6px;
-}
-.column-group h3 {
-  margin: 2px 4px 6px;
-  color: var(--muted);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-}
-.columns-pop label {
-  padding: 6px 10px;
-  cursor: pointer;
-  border-radius: 5px;
-}
-.columns-pop input {
-  --accent: var(--grid-orange);
-}
-.columns-pop label:hover,
-.tbl tbody tr:hover {
-  background: var(--panel);
-}
-.tbl {
-  border-collapse: separate;
-  border-spacing: 0;
-}
-.tbl td,
-.tbl th {
-  padding: 0 6px;
-  vertical-align: middle;
-  white-space: nowrap;
-}
-.tbl td {
-  height: 32px;
-}
-.tbl thead th {
-  height: 36px;
-  background: color-mix(in srgb, var(--panel) 94%, var(--ink));
-  color: var(--ink-2);
-}
 .tbl td > span {
   display: block;
   max-width: clamp(10rem, 15vw, 18rem);
@@ -537,92 +361,31 @@ function color(key, value) {
 .tbl td.code {
   background: var(--surface);
 }
-.grid-explorer .tbl .compare-checkbox {
-  width: 14px;
-  height: 14px;
-  margin: 0 7px 0 0;
-  --accent: var(--grid-orange);
-  cursor: pointer;
-}
-.grid-explorer .tbl .compare-checkbox:disabled {
-  cursor: not-allowed;
-}
 .tbl tr:hover td.code {
   background: var(--panel);
 }
-.tbl td.empty {
-  height: 100px;
-  text-align: center;
+.tbl td .compare-checkbox {
+  margin-right: 7px;
 }
-.tbl .sort,
-.tbl .range {
-  background: transparent;
-  color: inherit;
-  border: none;
-  cursor: pointer;
-  font: inherit;
-  padding: 0;
-}
-.sort {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  height: 34px;
-  text-transform: inherit;
-  letter-spacing: inherit;
-}
-.tbl th:first-child .sort {
+.tbl th:first-child :deep(.sort) {
   padding-left: 21px;
-}
-.range:hover {
-  color: var(--accent);
-}
-.sort-indicator {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 12px;
-  color: color-mix(in srgb, var(--faint) 65%, var(--muted));
-}
-.sort-indicator svg {
-  display: block;
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-th[aria-sort] .sort,
-.tbl .sort:hover {
-  color: var(--ink);
-}
-.sort-indicator .sort-pair {
-  stroke-width: 1;
-}
-th[aria-sort] .sort-indicator {
-  color: var(--grid-orange);
 }
 .tbl .range {
   padding: 4px 10px;
+  border: none;
   border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
 }
-.range[aria-pressed='true'] {
+.tbl .range:hover {
+  color: var(--accent);
+}
+.tbl .range[aria-pressed='true'] {
   background: var(--surface);
   box-shadow: 0 0 0 1px var(--rule-strong);
   color: var(--accent);
-}
-#count {
-  margin-right: auto;
-}
-.pager .mono {
-  margin: 0 8px;
-}
-.pager .btn {
-  width: 32px;
-  font-size: 18px;
-  padding: 0;
 }
 @media (min-width: 1200px) and (max-width: 1320px) {
   .tbl td,
@@ -645,25 +408,8 @@ th[aria-sort] .sort-indicator {
   .toolbar :deep(.btn) {
     flex: 1;
   }
-  .compare-actions .btn {
-    padding-inline: 8px;
-    gap: 5px;
-  }
   .tbl td.name span {
     max-width: 6.5rem;
-  }
-  .pager {
-    justify-content: center;
-  }
-}
-@media (max-width: 560px) {
-  .columns-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 360px) {
-  .columns-grid {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

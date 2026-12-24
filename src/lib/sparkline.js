@@ -98,34 +98,3 @@ export function buildSparklineSeries(stocks, marketDate) {
 
   return trends;
 }
-
-export function sparklineGeometry(series, width = 96, height = 24, padding = 3) {
-  const values = Array.isArray(series) ? series.filter(Number.isFinite) : [];
-
-  if (values.length === 0) {
-    return null;
-  }
-
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const plotWidth = width - padding * 2;
-  const plotHeight = height - padding * 2;
-  const points = values.map((value, index) => {
-    const x = values.length === 1 ? width / 2 : padding + (index * plotWidth) / (values.length - 1);
-    const y = max === min ? height / 2 : padding + ((max - value) * plotHeight) / (max - min);
-
-    return {
-      x: Math.round(x * 100) / 100,
-      y: Math.round(y * 100) / 100,
-    };
-  });
-  const first = values[0];
-  const last = values.at(-1);
-  const tone = last > first ? 'gain' : last < first ? 'loss' : 'flat';
-
-  return {
-    tone,
-    coordinates: points.map(({ x, y }) => `${x},${y}`).join(' '),
-    end: points.at(-1),
-  };
-}
