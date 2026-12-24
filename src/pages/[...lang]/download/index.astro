@@ -70,7 +70,7 @@ const directFiles = [
       <ul class="direct-grid">
         {directFiles.map((file) => (
           <li>
-            <a class="direct-card" href={file.href}>
+            <a class="direct-card" href={file.href} data-pagepulse-click="Download data">
               <span class="direct-kind">{file.type}</span>
               <span class="direct-copy">
                 <span class="direct-filename mono">{file.filename}</span>
@@ -99,7 +99,7 @@ const directFiles = [
       <ul class="archive-grid">
         {archives.map((archive) => (
           <li class="archive-card">
-            <a class="archive-download" href={`/download/${archive.name}.zip`}>
+            <a class="archive-download" href={`/download/${archive.name}.zip`} data-pagepulse-click="Download data">
               <span class="archive-filename mono">{archive.name}.zip</span>
               <span class="download-mark" aria-hidden="true"><Fragment set:html={downloadIcon} /></span>
             </a>

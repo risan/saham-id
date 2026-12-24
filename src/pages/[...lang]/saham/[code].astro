@@ -154,15 +154,15 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
     <div>
       <h1 class="page-title"><span class="mono">{stock.code}</span> <span class="muted">{stock.name}</span></h1>
       <p class="stock-actions">
-        <a class="btn" href={`${localizeHref('/compare/', locale)}?items=${stock.code},ihsg&range=1y`}>
+        <a class="btn" href={`${localizeHref('/compare/', locale)}?items=${stock.code},ihsg&range=1y`} data-pagepulse-click="Compare stocks">
           <Fragment set:html={icon('arrow-left-right', { size: 15 })} />
           {m.stock_compare_link()}
         </a>
-        <a class="btn" href={`/api/stocks/${stock.code}.json`}>
+        <a class="btn" href={`/api/stocks/${stock.code}.json`} data-pagepulse-click="Download data">
           <Fragment set:html={icon('download', { size: 15 })} />
           {m.download_stock_json({ code: stock.code })}
         </a>
-        <a class="btn" href={`/csv/prices/${stock.code}.csv`}>
+        <a class="btn" href={`/csv/prices/${stock.code}.csv`} data-pagepulse-click="Download data">
           <Fragment set:html={icon('download', { size: 15 })} />
           {m.download_stock_csv({ code: stock.code })}
         </a>

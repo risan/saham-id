@@ -120,7 +120,7 @@ To connect Workers Builds, open the Cloudflare dashboard and select the `saham-i
 
 ## Visits
 
-[Pagepulse](https://github.com/risan/pagepulse), the site owner's own analytics at `stats.risanb.com`, counts the visits without cookies. The script tag is in `src/layouts/Base.astro`. Pagepulse accepts visits only from `saham.risanb.com`, and the script does nothing on localhost.
+[Pagepulse](https://github.com/risan/pagepulse), the site owner's own analytics at `stats.risanb.com`, counts the visits without cookies, and clicks on the buttons with a name in `data-pagepulse-click`. The script tag is in `src/layouts/Base.astro`. Pagepulse accepts visits only from `saham.risanb.com`, and the script does nothing on localhost.
 
 ## Error reports
 

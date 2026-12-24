@@ -245,7 +245,13 @@ function color(key, value) {
             </PopoverContent>
           </PopoverPortal>
         </PopoverRoot>
-        <button class="btn" id="export" :disabled="!filtered.length" @click="exportCsv">
+        <button
+          class="btn"
+          id="export"
+          data-pagepulse-click="Download data"
+          :disabled="!filtered.length"
+          @click="exportCsv"
+        >
           <span v-html="icon('download', { size: 15 })"></span>{{ labels.exportCsv }}
         </button>
       </div>
@@ -347,7 +353,7 @@ function color(key, value) {
         <span class="visually-hidden" aria-live="polite">{{
           labels.selectionCount.replace('{count}', selectedCodes.size)
         }}</span>
-        <a class="btn btn-primary" :href="compareHref">
+        <a class="btn btn-primary" :href="compareHref" data-pagepulse-click="Compare stocks">
           <span v-html="icon('arrow-left-right', { size: 15 })"></span>
           {{ labels.compareSelected }} ({{ selectedCodes.size }})
         </a>
