@@ -71,10 +71,11 @@ const themeLabel = (mode) => m.theme_label({ mode });
     <link rel="preload" href={mainFont} as="font" type="font/woff2" crossorigin />
     <title>{title === 'Saham ID' ? title : `${title} · Saham ID`}</title>
     {
+      // Not `defer`: the scripts of the page would then wait for it.
       import.meta.env.PROD && (
         <script
           is:inline
-          defer
+          async
           src="https://stats.risanb.com/script.js"
           data-site="saham.risanb.com"
           data-auto={missing ? 'false' : undefined}

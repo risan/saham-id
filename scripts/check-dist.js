@@ -57,12 +57,18 @@ for (const notFoundPage of ['404.html', 'en/404.html']) {
   }
 }
 
-// Pagepulse counts the visits, and lists the broken links that lead to a 404 page.
-for (const [page, isMissing] of [['index.html', false], ['en/index.html', false], ['404.html', true], ['en/404.html', true]]) {
-  const tag = /<script[^>]* src="https:\/\/stats\.risanb\.com\/script\.js"[^>]*>/.exec(readFileSync(path.join(DIST_DIR, page), 'utf8'))?.[0] ?? '';
+// Pagepulse counts each page once, and lists the broken links that lead to a 404 page.
+for (const file of files.filter((name) => name.endsWith('.html'))) {
+  const tags = readFileSync(file, 'utf8').match(/<script[^>]*stats\.risanb\.com[^>]*>/g) ?? [];
+  const isMissing = path.basename(file) === '404.html';
 
-  if (!tag.includes('data-site="saham.risanb.com"') || tag.includes('data-missing') !== isMissing || tag.includes('data-auto="false"') !== isMissing) {
-    console.error(`${DIST_DIR}/${page} does not have the right Pagepulse script.`);
+  if (
+    tags.length !== 1 ||
+    !tags[0].includes('data-site="saham.risanb.com"') ||
+    tags[0].includes('data-missing') !== isMissing ||
+    tags[0].includes('data-auto="false"') !== isMissing
+  ) {
+    console.error(`${file} does not have the right Pagepulse script.`);
     process.exit(1);
   }
 }
