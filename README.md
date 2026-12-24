@@ -82,6 +82,8 @@ GitHub Actions ([`.github/workflows/scrape.yml`](.github/workflows/scrape.yml)) 
 
 `scripts/decide-sources.sh` selects sources by schedule. IDX prices, indices, and Yahoo history run daily. Financial reports run on Saturdays. Shareholder and KSEI sources run on Sundays and from the 1st through the 10th of each month. Successful data changes are committed by the workflow.
 
+A scheduled run in which every step succeeds reports to [Ooops!](https://github.com/risan/ooops), the site owner's own error tracker ([`scripts/report-run.js`](scripts/report-run.js)). When no report comes for 37 hours, Ooops! sends one email. So one missed or failed day gives an email, and a run that GitHub starts some hours late does not. A run started by hand does not count, but a scheduled run that you start again does.
+
 The `scripts/home-fetch.sh` fallback remains available if the hosted runner cannot reach IDX. Schedule it on an authorized home machine with `DATA_FETCH_ENABLED=true`. It fetches IDX prices and indices, saves pending catch-up state until each chunk is written, and stages only IDX data and that state. The script exits if unrelated changes are already staged or its data paths are dirty.
 
 The `npm run scrape:*` commands below make provider requests directly. The GitHub Actions variable does not gate local commands; use them only where the source permits the access method and the intended data use.
