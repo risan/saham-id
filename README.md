@@ -120,7 +120,7 @@ To connect Workers Builds, open the Cloudflare dashboard and select the `saham-i
 
 Errors in the browser go to [Ooops!](https://github.com/risan/ooops), the site owner's own error tracker at `errors.risanb.com`. This happens only on `saham.risanb.com`, never on localhost or a preview. [`src/lib/errors.js`](src/lib/errors.js) starts it.
 
-A report holds the error and its stack, the page address without the part after `?` or `#`, the browser, the screen and window size, and up to 15 recent steps: pages opened, the kind of control clicked, and failed requests. It never holds typed text.
+A report holds the error and its stack, the page address without the part after `?` or `#`, the browser, the screen and window size, and up to 15 recent steps: pages opened, the kind of control clicked, and failed requests. Quoted text, links, email addresses and numbers are removed from error messages, because they can hold what a visitor typed.
 
 The build makes source maps, so that a report shows the original file and line. A build of `main` in Workers Builds uploads them with the build secret `OOOPS_UPLOAD_TOKEN`, which only production builds may have. Every build then deletes the maps from `dist/`, because they are not public.
 

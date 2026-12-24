@@ -1,25 +1,29 @@
 import { captureException, init } from '../vendor/ooops/index.js';
 
-export const HOST = 'saham.risanb.com';
+export const ORIGIN = 'https://saham.risanb.com';
 const ENDPOINT = 'https://errors.risanb.com/api/ingest';
 // Public: it can only send errors.
 const KEY = '82b2b1933a3b8fd156432bf8ebf9c000';
 
 // Errors go to Ooops!, the site owner's own error tracker, and only from the live site.
 export function startErrorReports({
-  hostname = globalThis.location?.hostname,
+  origin = globalThis.location?.origin,
   release = globalThis.document?.documentElement.dataset.release,
 } = {}) {
-  if (hostname !== HOST) {
+  if (origin !== ORIGIN) {
     return null;
   }
 
-  return init({ endpoint: ENDPOINT, key: KEY, release, environment: 'production' });
-}
+  // Astro only prints the error of a component that cannot start.
+  globalThis.addEventListener?.('astro:hydration-error', ({ detail }) => captureException(detail.error));
 
-export function reportError(error) {
-  console.error(error);
-  captureException(error);
+  return init({
+    endpoint: ENDPOINT,
+    key: KEY,
+    release,
+    environment: 'production',
+    redact: true,
+  });
 }
 
 // On import, so that it runs before any island starts.
