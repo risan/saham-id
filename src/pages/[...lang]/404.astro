@@ -8,7 +8,7 @@ export const getStaticPaths = () => localePaths();
 const locale = Astro.currentLocale ?? 'id';
 ---
 
-<Base title={m.not_found_title()} indexable={false} alternatePath="/">
+<Base title={m.not_found_title()} indexable={false} missing alternatePath="/">
   <section>
     <h1 class="page-title">{m.not_found_title()}</h1>
     <p class="lede">{m.not_found_text()}</p>

@@ -57,6 +57,22 @@ for (const notFoundPage of ['404.html', 'en/404.html']) {
   }
 }
 
+// Pagepulse counts each page once, and lists the broken links that lead to a 404 page.
+for (const file of files.filter((name) => name.endsWith('.html'))) {
+  const tags = readFileSync(file, 'utf8').match(/<script[^>]*stats\.risanb\.com[^>]*>/g) ?? [];
+  const isMissing = path.basename(file) === '404.html';
+
+  if (
+    tags.length !== 1 ||
+    !tags[0].includes('data-site="saham.risanb.com"') ||
+    tags[0].includes('data-missing') !== isMissing ||
+    tags[0].includes('data-auto="false"') !== isMissing
+  ) {
+    console.error(`${file} does not have the right Pagepulse script.`);
+    process.exit(1);
+  }
+}
+
 if (sourceMaps.length > 0) {
   console.error(`Source maps must not be public:\n${sourceMaps.join('\n')}`);
   process.exit(1);

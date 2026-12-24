@@ -116,6 +116,10 @@ To connect Workers Builds, open the Cloudflare dashboard and select the `saham-i
 
 `scripts/check-dist.js` fails a build when `dist/` crosses its configured limits: more than 19,000 files, a file larger than 24 MiB, more than 2,000 `_redirects` lines, or missing `404.html` / `en/404.html`.
 
+## Visits
+
+[Pagepulse](https://github.com/risan/pagepulse), the site owner's own analytics at `stats.risanb.com`, counts the visits without cookies. The script tag is in `src/layouts/Base.astro`. Pagepulse accepts visits only from `saham.risanb.com`, and the script does nothing on localhost.
+
 ## Error reports
 
 Errors in the browser go to [Ooops!](https://github.com/risan/ooops), the site owner's own error tracker at `errors.risanb.com`. This happens only on `saham.risanb.com`, never on localhost or a preview. [`src/lib/errors.js`](src/lib/errors.js) starts it.
