@@ -1,5 +1,5 @@
 {
-  "ignorePatterns": ["src/paraglide/**"],
+  "ignorePatterns": ["src/paraglide/**", "src/vendor/**"],
   "rules": {
     "no-unused-vars": ["warn", { "ignoreRestSiblings": true }]
   }

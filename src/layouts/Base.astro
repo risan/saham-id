@@ -8,6 +8,7 @@ import { formatDate } from '../lib/format.js';
 import { LOCALES, localizeHref, unlocalizedPath } from '../lib/i18n.js';
 import { icon } from '../lib/icons.js';
 import * as m from '../paraglide/messages.js';
+import { buildRelease } from '../vendor/ooops/upload-maps.mjs';
 
 const { title, description = m.site_description(), section, indexable = true, alternatePath } = Astro.props;
 
@@ -41,7 +42,7 @@ const themeLabel = (mode) => m.theme_label({ mode });
 ---
 
 <!doctype html>
-<html lang={locale}>
+<html lang={locale} data-release={buildRelease()}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -58,6 +59,9 @@ const themeLabel = (mode) => m.theme_label({ mode });
           document.documentElement.dataset.theme = theme;
         }
       } catch {}
+    </script>
+    <script>
+      import '../lib/errors.js';
     </script>
     {indexable && <link rel="canonical" href={absoluteUrl(locale)} />}
     {indexable && LOCALES.map((alternate) => <link rel="alternate" hreflang={alternate} href={absoluteUrl(alternate)} />)}
