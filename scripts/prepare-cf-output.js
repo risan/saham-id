@@ -2,6 +2,7 @@ import { cp, lstat, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/prom
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parse } from 'smol-toml';
+import { buildRelease } from '../src/vendor/ooops/upload-maps.mjs';
 import { assertExpectedBuildOutput } from './cf-target.js';
 
 const BUILD_OUTPUT_VERSION = 'v1';
@@ -135,18 +136,54 @@ function toWorkerAssets(assetConfig) {
   return workerAssets;
 }
 
-export async function prepareBuildOutput(projectRoot = process.cwd()) {
+// The Worker and every file that it imports, by the path from the folder of the Worker. Cloudflare takes them as
+// they are, so nothing has to bundle them.
+async function readModules(sourcePath) {
+  const directory = path.dirname(sourcePath);
+  const modules = new Map();
+  const waiting = [sourcePath];
+
+  while (waiting.length > 0) {
+    const file = waiting.pop();
+    const name = file === sourcePath ? 'index.js' : path.relative(directory, file).split(path.sep).join('/');
+
+    if (modules.has(name)) {
+      continue;
+    }
+
+    if (name.startsWith('..')) {
+      throw new Error('The Worker may only import files from its own folder.');
+    }
+
+    const source = await readFile(file, 'utf8');
+    modules.set(name, source);
+
+    for (const [, specifier] of source.matchAll(/^\s*(?:import\b|export\s*[{*])[^'";=]*['"]([^'"]+)['"]/gm)) {
+      if (!specifier.startsWith('.')) {
+        throw new Error(`The Worker may only import files, not the package ${specifier}.`);
+      }
+
+      waiting.push(path.resolve(path.dirname(file), specifier));
+    }
+  }
+
+  return modules;
+}
+
+// Only a build of `main` in Workers Builds. With a release, the Worker reports its errors.
+function liveRelease(env) {
+  return env.WORKERS_CI === '1' && env.WORKERS_CI_BRANCH === 'main' ? buildRelease(env) : undefined;
+}
+
+export async function prepareBuildOutput(projectRoot = process.cwd(), env = process.env) {
   const root = path.resolve(projectRoot);
   const wranglerPath = path.join(root, 'wrangler.toml');
   const sourceConfig = parse(await readFile(wranglerPath, 'utf8'));
   const { domain, assetBinding, assetDirectory } = validateConfig(sourceConfig);
   const sourcePath = resolveProjectPath(root, sourceConfig.main, 'main');
   const distPath = resolveProjectPath(root, assetDirectory, 'assets.directory');
-  const workerSource = await readFile(sourcePath, 'utf8');
-
-  if (/^\s*import\s/m.test(workerSource) || /^\s*export\s+.+\s+from\s/m.test(workerSource)) {
-    throw new Error('The Worker entrypoint must be self-contained; this packager does not bundle imports.');
-  }
+  const modules = await readModules(sourcePath);
+  const release = liveRelease(env);
 
   await assertNoSymlinks(distPath);
 
@@ -159,13 +196,16 @@ export async function prepareBuildOutput(projectRoot = process.cwd()) {
     name: sourceConfig.name,
     compatibilityDate: sourceConfig.compatibility_date,
     assets: toWorkerAssets(sourceConfig.assets),
-    env: { [assetBinding]: { type: 'assets' } },
+    env: {
+      [assetBinding]: { type: 'assets' },
+      ...(release && { OOOPS_RELEASE: { type: 'text', value: release } }),
+    },
     domains: [domain],
     workersDev: false,
     manifest: {
       type: 'complete',
       mainModule: 'index.js',
-      modules: { 'index.js': { type: 'esm' } },
+      modules: Object.fromEntries([...modules.keys()].map((name) => [name, { type: 'esm' }])),
     },
   };
 
@@ -179,7 +219,12 @@ export async function prepareBuildOutput(projectRoot = process.cwd()) {
   await mkdir(bundleDir, { recursive: true });
   await writeFile(path.join(outputDir, 'config.json'), `${JSON.stringify({ buildContext: { isPreview: false } }, null, 2)}\n`);
   await writeFile(path.join(workerDir, 'worker.config.json'), `${JSON.stringify(workerConfig, null, 2)}\n`);
-  await writeFile(path.join(bundleDir, 'index.js'), workerSource);
+
+  for (const [name, source] of modules) {
+    await mkdir(path.dirname(path.join(bundleDir, name)), { recursive: true });
+    await writeFile(path.join(bundleDir, name), source);
+  }
+
   await cp(distPath, assetsDir, { recursive: true, dereference: true });
 
   return {

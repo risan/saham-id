@@ -215,3 +215,34 @@ test('every API and CSV route family runs through the Worker', () => {
   assert.match(config, /"\/csv\/\*"/);
   assert.match(config, /"\/stock-codes\.json"/);
 });
+
+test('an error of the live Worker is reported, and still thrown', async (t) => {
+  const requests = [];
+  const waiting = [];
+
+  t.mock.method(globalThis, 'fetch', async (url, { body }) => {
+    requests.push({ url, body: JSON.parse(body) });
+
+    return new Response('{}', { status: 202 });
+  });
+
+  const context = { waitUntil: (promise) => waiting.push(promise) };
+  const ASSETS = {
+    fetch: async () => {
+      throw new Error('Cannot open "Budi"');
+    },
+  };
+  const visit = (extra) => worker.fetch(new Request('https://saham.risanb.com/saham/BBCA/?q=Budi'), { ASSETS, ...extra }, context);
+
+  await assert.rejects(visit({}), /Budi/);
+  assert.deepEqual([requests, waiting], [[], []]);
+
+  await assert.rejects(visit({ OOOPS_RELEASE: '0123456' }), /Budi/);
+  assert.equal(waiting.length, 1);
+  await Promise.all(waiting);
+  assert.equal(requests.length, 1);
+  assert.match(requests[0].url, /^https:\/\/errors\.risanb\.com\/api\/ingest\?key=/);
+  assert.equal(requests[0].body.release, '0123456');
+  assert.deepEqual(requests[0].body.items[0].sample.tags, { handler: 'fetch', request: 'GET /saham/BBCA/' });
+  assert.doesNotMatch(JSON.stringify(requests), /Budi/);
+});

@@ -1,3 +1,5 @@
+import { workerErrors } from './lib/worker-errors.js';
+
 // Does three jobs; everything else is a static asset (see `run_worker_first` in wrangler.toml).
 // 1. Sends a first-time visitor of "/" to the English page when Cloudflare says they are outside Indonesia.
 // 2. Sends an old stock code (page, API JSON, or CSV path) to the current code with a 301. The map comes from
@@ -203,7 +205,7 @@ async function serveStockCsv(request, env, url, datasetName, code) {
   return csvResponse(Array.isArray(stock[dataset.field]) ? stock[dataset.field] : [], dataset.columns);
 }
 
-export default {
+const site = {
   async fetch(request, env) {
     const url = new URL(request.url);
     const corsPath = isCorsPath(url.pathname);
@@ -242,4 +244,8 @@ export default {
 
     return corsPath ? withCors(response, request.method) : response;
   },
+};
+
+export default {
+  fetch: (request, env, context) => workerErrors(env).watch(site).fetch(request, env, context),
 };
