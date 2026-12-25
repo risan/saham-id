@@ -2,11 +2,19 @@
 import { computed, reactive, ref, shallowRef, watch, watchEffect } from 'vue';
 import { getCoreRowModel, getPaginationRowModel, getSortedRowModel, useVueTable } from '@tanstack/vue-table';
 import { PopoverRoot, PopoverTrigger, PopoverContent, PopoverPortal } from 'reka-ui';
-import { cellText, changeClass, createStockSearch, filterRows, rowsToCsv, summarizeRows } from '../lib/explorer.js';
+import {
+  cellText,
+  changeClass,
+  createStockSearch,
+  filterRows,
+  knownFirst,
+  rowsToCsv,
+  summarizeRows,
+} from '../lib/explorer.js';
 import { MAX_COMPARE_ITEMS } from '../lib/compare.js';
 import { formatNumber, tightenSeparators } from '../lib/format.js';
 import { icon } from '../lib/icons.js';
-import { SECTORS } from '../lib/sectors.js';
+import { SECTORS, sectorLook } from '../lib/sectors.js';
 import { openRow, useGrid } from '../lib/use-grid.js';
 import CompareBar from './CompareBar.vue';
 import GridIntro from './GridIntro.vue';
@@ -28,8 +36,14 @@ if (!filters.q && stocks.some((stock) => stock.code === params.get('stock'))) {
 }
 
 const choices = {
-  sector: SECTORS.map((sector) => sector.name),
-  board: ['Utama', 'Pengembangan', 'Akselerasi', 'Pemantauan Khusus'],
+  sector: knownFirst(
+    SECTORS.map((sector) => sector.name),
+    stocks.map((stock) => stock.sector),
+  ),
+  board: knownFirst(
+    ['Utama', 'Pengembangan', 'Akselerasi', 'Pemantauan Khusus'],
+    stocks.map((stock) => stock.board),
+  ),
   status: Object.keys(labels.statusLabels),
 };
 const BOARDS = [{ value: 'all', label: labels.allBoards }, ...choices.board.map((value) => ({ value, label: value }))];
@@ -117,7 +131,7 @@ const sectors = computed(() => {
   const rows = filterRows(results.value, { ...filters, sector: 'all' }).filter(isPicked);
   const all = { name: 'all', icon: 'table-2' };
 
-  return [all, ...SECTORS].map((sector) => {
+  return [all, ...choices.sector.map((name) => ({ ...sectorLook(name), name }))].map((sector) => {
     const isAll = sector === all;
     const { count, returnCount, median } = summarizeRows(
       isAll ? rows : rows.filter((row) => row.sector === sector.name),
@@ -158,8 +172,16 @@ const columnGroups = Object.entries(columnIdsByGroup).map(([id, ids]) => ({
   columns: table.getAllLeafColumns().filter((column) => ids.includes(column.id)),
 }));
 
+let isLoadingTrends = false;
+
 // The cards of a phone show the trend too, so it loads even when its column is hidden.
 async function loadTrends() {
+  if (trends.value || isLoadingTrends) {
+    return;
+  }
+
+  isLoadingTrends = true;
+
   try {
     const response = await fetch('/sparklines.json');
     if (response.ok) {
@@ -168,6 +190,8 @@ async function loadTrends() {
   } catch {
     // Offline users can still browse the embedded stock summaries.
   }
+
+  isLoadingTrends = false;
 }
 loadTrends();
 
@@ -176,6 +200,11 @@ watch(visible, (cols) => {
     localStorage.setItem(storageKey, JSON.stringify(cols.map((col) => col.id)));
   } catch {
     // Keep the selection in memory when storage is disabled.
+  }
+
+  // Another try after a failed request.
+  if (cols.some((col) => col.id === 'trend')) {
+    loadTrends();
   }
 });
 
@@ -233,6 +262,13 @@ function clearCompare() {
   selectedCodes.value = new Set();
 }
 
+// A link can sort by a column that does not show; then the select of the phone tells which one it is.
+const isSortHidden = computed(() => {
+  const [sort] = table.getState().sorting;
+
+  return Boolean(sort) && !visible.value.some((column) => ariaSort(column));
+});
+
 // The first column sorts by its code and by its name.
 function ariaSort(column) {
   const [sort] = table.getState().sorting;
@@ -271,7 +307,7 @@ const isCompareDisabled = (code) => !selectedCodes.value.has(code) && selectedCo
         <span id="count" class="result-count" aria-live="polite">{{ countLabel }}</span>
         <SegFilter v-model="filters.board" :options="BOARDS" :label="labels.board" />
         <SegFilter v-model="filters.status" :options="STATUSES" :label="labels.status" />
-        <SortPicker :table="table" :options="sortOptions" :labels="labels" />
+        <SortPicker :class="{ 'is-needed': isSortHidden }" :table="table" :options="sortOptions" :labels="labels" />
         <div class="toolbar-actions">
           <PopoverRoot>
             <PopoverTrigger id="columns-btn" class="btn btn-columns"
@@ -406,6 +442,9 @@ const isCompareDisabled = (code) => !selectedCodes.value.has(code) && selectedCo
 </template>
 
 <style scoped>
+.is-needed {
+  display: flex;
+}
 .cell-text {
   display: block;
   max-width: clamp(8rem, 13vw, 14rem);

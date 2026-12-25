@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cellText, createStockSearch, filterRows, rowsToCsv, summarizeRows } from './explorer.js';
+import { cellText, createStockSearch, filterRows, knownFirst, rowsToCsv, summarizeRows } from './explorer.js';
 
 const rows = [
   { code: 'AAA', name: 'Alpha', sector: 'Energy', board: 'Main', status: 'active', return_1y: 0.1 },
@@ -41,4 +41,13 @@ test('a change has its sign, and a missing value is a dash', () => {
   assert.equal(cellText(0, 'change', 'en'), '0');
   assert.equal(cellText(-1250, 'change', 'en'), '−1,250');
   assert.equal(cellText(null, 'change', 'en'), '—');
+});
+
+test('a new sector or board of the exchange comes after the known ones', () => {
+  assert.deepEqual(knownFirst(['Energi', 'Keuangan'], ['Baru', 'Keuangan', null, 'Alat']), [
+    'Energi',
+    'Keuangan',
+    'Alat',
+    'Baru',
+  ]);
 });

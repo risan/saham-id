@@ -59,13 +59,28 @@ function closeOf(point) {
   return Number.isFinite(point.close) && point.close > 0 ? point.close : null;
 }
 
-function pricesBetween(history, startDate, endDate) {
+function pricesUntil(history, endDate) {
   return history
-    .filter((point) => point.date >= startDate && point.date <= endDate && isIsoDate(point.date))
+    .filter((point) => point.date <= endDate && isIsoDate(point.date))
     .map((point) => ({ date: point.date, close: closeOf(point) }))
     .filter((point) => point.close !== null)
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .map((point) => point.close);
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+// The same two prices as oneYearReturn: the last one, and the last one on or before the same day `months` earlier.
+// Without this, a line can fall while the return next to it is positive.
+function windowOf(prices, marketDate, months) {
+  const last = prices.at(-1);
+
+  if (!last || last.date < subtractCalendarMonths(marketDate, months)) {
+    return [];
+  }
+
+  const startDate = subtractCalendarMonths(last.date, months);
+  const later = prices.findIndex((point) => point.date > startDate);
+  const start = later === -1 ? prices.length - 1 : Math.max(0, later - 1);
+
+  return prices.slice(start).map((point) => point.close);
 }
 
 export function buildSparklineSeries(stocks, marketDate) {
@@ -80,14 +95,12 @@ export function buildSparklineSeries(stocks, marketDate) {
       continue;
     }
 
+    const prices = pricesUntil(stock.history, marketDate);
     const windows = {};
     let hasPrices = false;
 
     for (const [period, months] of Object.entries(PERIOD_MONTHS)) {
-      const startDate = subtractCalendarMonths(marketDate, months);
-      const values = pricesBetween(stock.history, startDate, marketDate);
-
-      windows[period] = downsampleSeries(values);
+      windows[period] = downsampleSeries(windowOf(prices, marketDate, months));
       hasPrices ||= windows[period].length > 0;
     }
 

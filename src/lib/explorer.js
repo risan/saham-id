@@ -108,3 +108,8 @@ export function cellText(value, kind, locale) {
 
   return value;
 }
+
+// The known values in their own order, then the ones that only the data has, such as a new sector of the exchange.
+export function knownFirst(known, values) {
+  return [...new Set([...known, ...values.filter(Boolean).sort()])];
+}
