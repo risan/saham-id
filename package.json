@@ -22,7 +22,7 @@
     "cf:deploy:local": "node scripts/cf-local-command.js deploy",
     "cf:deploy:ci": "node scripts/cf-ci-deploy.js",
     "lint": "oxlint src scrapers scripts astro.config.mjs",
-    "format": "oxfmt src/components src/lib/explorer*.js src/lib/sparkline*.js src/pages/sparklines.json.js src/styles/grid.css astro.config.mjs",
+    "format": "oxfmt src/components src/lib/explorer*.js src/lib/sparkline*.js src/lib/use-grid.js src/pages/sparklines.json.js src/styles/grid.css astro.config.mjs",
     "format:check": "npm run format -- --check"
   },
   "dependencies": {

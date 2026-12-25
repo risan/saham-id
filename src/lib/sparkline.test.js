@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { oneYearReturn } from './history.js';
 import { buildSparklineSeries, downsampleSeries, subtractCalendarMonths } from './sparkline.js';
 
 test('calendar windows clamp at the end of shorter months', () => {
@@ -40,6 +41,22 @@ test('sparkline windows use adjusted closes relative to the market date and omit
   assert.deepEqual(Object.keys(trends), ['LIVE']);
   assert.deepEqual(trends.LIVE['3m'], [14, 15]);
   assert.deepEqual(trends.LIVE['1y'], [10, 12, 13, 14, 15]);
+});
+
+test('the line of a year starts and ends at the prices of the 1-year return', () => {
+  const change = ([first], last) => last / first - 1;
+  // The day a year before is a Sunday, and the last price is older than the market date.
+  const history = [
+    { date: '2025-12-19', close: 334 },
+    { date: '2025-12-22', close: 416 },
+    { date: '2026-12-21', close: 406 },
+    { date: '2026-12-23', close: 0 },
+  ];
+  const { LIVE } = buildSparklineSeries([{ code: 'LIVE', status: 'active', history }], '2026-12-23');
+
+  assert.deepEqual(LIVE['1y'], [334, 416, 406]);
+  assert.equal(change(LIVE['1y'], LIVE['1y'].at(-1)), oneYearReturn(history));
+  assert.deepEqual(LIVE['3m'], [416, 406]);
 });
 
 test('downsampling preserves endpoints and caps the number of points', () => {

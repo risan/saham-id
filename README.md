@@ -2,11 +2,18 @@
 
 Stock data, a static API, and a web explorer for shares listed on the Indonesia Stock Exchange (IDX), built with Astro. The production site is live at [saham.risanb.com](https://saham.risanb.com).
 
-The Vue explorer uses TanStack Table for sorting, column visibility and pagination, with 50 rows per page by default. Search matches ticker symbols, company names and industry classifications with Fuse.js. Choose a suggestion to isolate a ticker, or keep typing to filter the grid. The sector menu is searchable and can be cleared independently. CSV downloads include every matching row across pages and omit the graphical trend column. Use the trend header to switch between three months and one year.
+The Vue explorer uses TanStack Table for sorting, column visibility and pagination, with 50 rows per page by default. Search matches ticker symbols, company names and industry classifications with Fuse.js. Choose a suggestion to isolate a ticker, or keep typing to filter the grid. A strip shows each sector with its count and median 1-year return; a click filters by it. Buttons filter by board and status. On a phone each stock is a card, and a select above the list sorts it. CSV downloads include every matching row across pages and omit the graphical trend column. On a wider screen, use the trend header to switch between three months and one year.
 
 Astro runs Vite with Vue and Tailwind CSS. Tailwind utilities are scoped to the explorer components and the existing theme supplies colors and typography.
 
-This site, [reksadana-id](https://github.com/risan/reksadana-id) and [fx](https://github.com/risan/fx) have one design. These files are the same in all three, so change them in all three: `src/styles/global.css` (colors, type, spacing, controls), `src/styles/grid.css` (the explorer: table, sort icons, pager, compare bar), and `GridSelect.vue`, `GridPager.vue`, `SortButton.vue` and `Sparkline.vue` in `src/components`. `CompareBar.vue` is the same here and in reksadana-id.
+This site, [reksadana-id](https://github.com/risan/reksadana-id) and [fx](https://github.com/risan/fx) have one design. These files are the same in all three, so change them in all three:
+
+- `src/styles/global.css`: colors, type, spacing and controls.
+- `src/styles/grid.css`: the explorer, from its sticky toolbar and table head to the cards on a phone.
+- `src/lib/use-grid.js` and `src/lib/sparkline-geometry.js`.
+- `GridIntro.vue`, `StatStrip.vue`, `SegFilter.vue`, `SortPicker.vue`, `GridSelect.vue`, `GridPager.vue`, `SortButton.vue` and `Sparkline.vue` in `src/components`.
+
+`CompareBar.vue` is the same here and in reksadana-id.
 
 ## Table of Contents
 
