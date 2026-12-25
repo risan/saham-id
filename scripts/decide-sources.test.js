@@ -27,6 +27,7 @@ test('CI packages the prebuilt deploy output without a live IDX probe', () => {
   assert.match(ciWorkflow, /^ +- run: npm run lint$/m);
   assert.match(ciWorkflow, /^ +- run: npm run format:check$/m);
   assert.match(ciWorkflow, /^ +- run: npm run cf:package$/m);
+  assert.match(ciWorkflow, /^ +- run: npm run test:e2e$/m);
   assert.doesNotMatch(ciWorkflow, /upload-artifact|secrets\./);
   assert.match(packageScripts['cf:package'], /npm run build\s*&&\s*node scripts\/prepare-cf-output\.js/);
   assert.doesNotMatch(ciWorkflow, /idx-runner-connectivity|GetSecuritiesStock|cf:deploy|cf deploy|CLOUDFLARE_API_TOKEN/);

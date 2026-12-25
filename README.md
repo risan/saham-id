@@ -11,6 +11,7 @@ This site, [reksadana-id](https://github.com/risan/reksadana-id) and [fx](https:
 - `src/styles/global.css`: colors, type, spacing and controls.
 - `src/styles/grid.css`: the explorer, from its sticky toolbar and table head to the cards on a phone.
 - `src/lib/use-grid.js` and `src/lib/sparkline-geometry.js`.
+- `playwright.config.js`, `e2e/fixtures.js` and `e2e/grid.spec.js`: the browser tests that the three have in common.
 - `GridIntro.vue`, `StatStrip.vue`, `SegFilter.vue`, `SortPicker.vue`, `GridSelect.vue`, `GridPager.vue`, `SortButton.vue` and `Sparkline.vue` in `src/components`.
 
 `CompareBar.vue` is the same here and in reksadana-id.
@@ -80,8 +81,9 @@ npm ci
 npm run dev      # Local dev server at http://localhost:4321
 npm run build    # Build the static site and run Cloudflare limit checks
 npm test         # Compile i18n messages and run all unit tests
+npm run test:e2e # Browser tests of dist/ (Playwright), after a build; once before: npx playwright install chromium
 npm run lint     # Check source files with Oxlint
-npm run format:check  # Check explorer formatting with Oxfmt
+npm run format:check  # Check the formatting of the explorer and the browser tests with Oxfmt
 npm run format   # Format explorer files
 ```
 
@@ -93,7 +95,7 @@ GitHub Actions ([`.github/workflows/scrape.yml`](.github/workflows/scrape.yml)) 
 
 A scheduled run in which every step succeeds reports to [Ooops!](https://github.com/risan/ooops), the site owner's own error tracker ([`scripts/report-run.js`](scripts/report-run.js)). When no report comes for 37 hours, Ooops! sends one email. So one missed or failed day gives an email, and a run that GitHub starts some hours late does not. A run started by hand does not count, but a scheduled run that you start again does.
 
-Every pull request to `main`, and every merge, runs the lint, the format check, the tests and a full build ([`.github/workflows/check.yml`](.github/workflows/check.yml)).
+Every pull request to `main`, and every merge, runs the lint, the format check, the tests, a full build and the browser tests ([`.github/workflows/check.yml`](.github/workflows/check.yml)).
 
 The `scripts/home-fetch.sh` fallback remains available if the hosted runner cannot reach IDX. Schedule it on an authorized home machine with `DATA_FETCH_ENABLED=true`. It fetches IDX prices and indices, saves pending catch-up state until each chunk is written, and stages only IDX data and that state. The script exits if unrelated changes are already staged or its data paths are dirty.
 

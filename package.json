@@ -15,14 +15,15 @@
     "scrape:ksei": "node scrapers/ksei.js",
     "pretest": "paraglide-js compile --project ./project.inlang --outdir ./src/paraglide --strategy globalVariable baseLocale --silent",
     "test": "node --test --test-concurrency=2 --test-reporter=spec \"scrapers/*.test.js\" \"scripts/*.test.js\" \"src/lib/*.test.js\"",
+    "test:e2e": "playwright test",
     "dev": "astro dev",
     "build": "astro build && node scripts/check-dist.js",
     "cf:package": "npm run build && node scripts/prepare-cf-output.js",
     "cf:dry-run": "node scripts/cf-local-command.js dry-run",
     "cf:deploy:local": "node scripts/cf-local-command.js deploy",
     "cf:deploy:ci": "node scripts/cf-ci-deploy.js",
-    "lint": "oxlint src scrapers scripts astro.config.mjs",
-    "format": "oxfmt src/components src/lib/explorer*.js src/lib/sparkline*.js src/lib/use-grid.js src/pages/sparklines.json.js src/styles/grid.css astro.config.mjs",
+    "lint": "oxlint src scrapers scripts e2e astro.config.mjs playwright.config.js",
+    "format": "oxfmt src/components src/lib/explorer*.js src/lib/sparkline*.js src/lib/use-grid.js src/pages/sparklines.json.js src/styles/grid.css e2e astro.config.mjs playwright.config.js",
     "format:check": "npm run format -- --check"
   },
   "dependencies": {
@@ -40,6 +41,7 @@
   },
   "devDependencies": {
     "@inlang/plugin-message-format": "4.4.0",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.3.5",
     "cf": "1.0.0",
     "oxfmt": "^0.83.0",

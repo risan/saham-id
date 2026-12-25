@@ -152,7 +152,9 @@ const sectors = computed(() => {
   });
 });
 const countLabel = computed(() =>
-  labels.rowsShown.replace('{count}', formatNumber(filtered.value.length, labels.locale)),
+  filtered.value.length === 1
+    ? labels.rowsShownOne
+    : labels.rowsShown.replace('{count}', formatNumber(filtered.value.length, labels.locale)),
 );
 const root = ref(null);
 const { showTop } = useGrid(root, () => [{ ...filters }, table.getState().sorting]);
@@ -243,7 +245,8 @@ function exportCsv() {
   link.href = URL.createObjectURL(new Blob([rowsToCsv(stocks, ['code', 'name', ...keys])], { type: 'text/csv' }));
   link.download = 'stocks.csv';
   link.click();
-  URL.revokeObjectURL(link.href);
+  // Safari reads the file only after its own question to the reader.
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
 
 function toggleCompare(code) {
