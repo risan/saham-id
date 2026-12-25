@@ -247,7 +247,7 @@ function columnClasses(column) {
   return {
     'c-main': column.id === 'code',
     num: !['text', 'chart'].includes(kind),
-    'is-sorted': Boolean(column.getIsSorted()),
+    'is-sorted': Boolean(ariaSort(column)),
   };
 }
 

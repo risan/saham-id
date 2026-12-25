@@ -60,3 +60,16 @@ const figures = computed(() =>
     <span v-for="figure in figures" :key="figure.id">{{ figure.label }} <b>{{ figure.text }}</b></span>
   </div>
 </template>
+
+<style scoped>
+/* A code is short, so on a card its tag fits next to it. */
+@media (max-width: 719px) {
+  .item-line {
+    display: flex;
+  }
+  .item-tags {
+    align-self: center;
+    margin-top: 0;
+  }
+}
+</style>
