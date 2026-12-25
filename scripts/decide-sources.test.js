@@ -5,7 +5,7 @@ import test from 'node:test';
 
 const scrapeWorkflow = await fs.readFile(new URL('../.github/workflows/scrape.yml', import.meta.url), 'utf8');
 const homeFetchScript = await fs.readFile(new URL('./home-fetch.sh', import.meta.url), 'utf8');
-const ciWorkflow = await fs.readFile(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
+const ciWorkflow = await fs.readFile(new URL('../.github/workflows/check.yml', import.meta.url), 'utf8');
 const packageScripts = JSON.parse(await fs.readFile(new URL('../package.json', import.meta.url), 'utf8')).scripts;
 
 const decide = (requested = 'all', date = '2026-12-16') => {
@@ -24,7 +24,10 @@ test('daily and home scrapers require explicit data-fetch enablement', () => {
 });
 
 test('CI packages the prebuilt deploy output without a live IDX probe', () => {
-  assert.match(ciWorkflow, /npm run cf:package/);
+  assert.match(ciWorkflow, /^ +- run: npm run lint$/m);
+  assert.match(ciWorkflow, /^ +- run: npm run format:check$/m);
+  assert.match(ciWorkflow, /^ +- run: npm run cf:package$/m);
+  assert.doesNotMatch(ciWorkflow, /upload-artifact|secrets\./);
   assert.match(packageScripts['cf:package'], /npm run build\s*&&\s*node scripts\/prepare-cf-output\.js/);
   assert.doesNotMatch(ciWorkflow, /idx-runner-connectivity|GetSecuritiesStock|cf:deploy|cf deploy|CLOUDFLARE_API_TOKEN/);
 });

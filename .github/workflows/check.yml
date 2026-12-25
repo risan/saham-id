@@ -1,0 +1,52 @@
+name: Check
+
+on:
+  pull_request:
+    branches: [main]
+  # A merge saves the cache for the pull requests. The daily data commits do not start this: GitHub ignores
+  # the pushes of its own workflows.
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new commit makes the run of the one before it useless.
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      # Only main saves the cache of about 200 MB. With `cache: npm` above, a pull request can save a copy
+      # that no other one can use, and the repo has 10 GB for free.
+      - uses: actions/cache/restore@v6
+        id: cache
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - run: npm ci
+
+      - uses: actions/cache/save@v6
+        if: github.event_name == 'push' && steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: ~/.npm
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
+      # Builds the site, checks it and prepares the package for Cloudflare. The result is not kept: Cloudflare builds its own.
+      - run: npm run cf:package
