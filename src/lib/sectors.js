@@ -1,10 +1,10 @@
-// The icon and the color of each sector. A stock without a sector gets the last one.
+// The icon and the color of each sector, and a short name for the two that do not fit in the strip. A stock without a sector gets the last one.
 export const SECTORS = [
   { name: 'Energi', icon: 'zap', tone: 'other' },
   { name: 'Barang Baku', icon: 'pickaxe', tone: 'protected' },
   { name: 'Perindustrian', icon: 'factory', tone: 'equity' },
-  { name: 'Barang Konsumen Primer', icon: 'shopping-basket', tone: 'money' },
-  { name: 'Barang Konsumen Non-Primer', icon: 'shopping-bag', tone: 'mixed' },
+  { name: 'Barang Konsumen Primer', shortName: 'Konsumen Primer', icon: 'shopping-basket', tone: 'money' },
+  { name: 'Barang Konsumen Non-Primer', shortName: 'Konsumen Non-Primer', icon: 'shopping-bag', tone: 'mixed' },
   { name: 'Kesehatan', icon: 'heart-pulse', tone: 'equity' },
   { name: 'Keuangan', icon: 'landmark', tone: 'bond' },
   { name: 'Properti & Real Estat', icon: 'building-2', tone: 'other' },

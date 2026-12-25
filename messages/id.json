@@ -218,10 +218,11 @@
   "sector_median_title": "Median imbal hasil 1 tahun dari {count} saham",
   "board_all": "Semua papan",
   "csv_title": "Unduh saham hasil filter sebagai CSV",
+  "sort_default": "Urutan awal",
   "sort_by": "Urutkan berdasarkan",
   "sort_direction": "Balik urutan",
   "sort_asc": "Naik: terkecil dulu",
   "sort_desc": "Turun: terbesar dulu",
-  "col_stock": "Saham",
+  "col_code": "Kode",
   "compare_col_header": "Bandingkan"
 }

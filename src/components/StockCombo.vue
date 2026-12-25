@@ -6,11 +6,17 @@ import {
   ComboboxItem,
   ComboboxPortal,
   ComboboxRoot,
+  ComboboxTrigger,
   ComboboxVirtualizer,
 } from 'reka-ui';
 import { icon } from '../lib/icons.js';
 
-defineProps({ stocks: Array, labels: Object });
+defineProps({
+  stocks: Array,
+  labels: Object,
+  // Whether the page focuses this field when the reader presses "/".
+  hasShortcut: Boolean,
+});
 const query = defineModel('query', { required: true });
 const stock = defineModel('stock', { required: true });
 
@@ -60,7 +66,10 @@ function choose(item) {
         @click="search('')"
         v-html="icon('x', { size: 15 })"
       ></button>
-      <kbd aria-hidden="true">/</kbd>
+      <kbd v-if="hasShortcut" aria-hidden="true">/</kbd>
+      <ComboboxTrigger v-else :aria-label="labels.search">
+        <span class="flex" v-html="icon('chevron-down', { size: 16 })"></span>
+      </ComboboxTrigger>
     </ComboboxAnchor>
     <ComboboxPortal>
       <ComboboxContent class="combo-menu stock-menu" position="popper" :side-offset="5" :collision-padding="8">

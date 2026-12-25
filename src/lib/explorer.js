@@ -39,7 +39,7 @@ export function filterRows(rows, { sector, board, status }) {
 }
 
 function median(values) {
-  const sorted = values.toSorted((a, b) => a - b);
+  const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
 
   if (!sorted.length) {

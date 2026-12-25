@@ -55,8 +55,8 @@ const columns = labels.columns.map(([id, header, kind]) => ({
   sortUndefined: 'last',
 }));
 
-// With all its columns, the table needs this width. A phone shows cards instead of columns.
-const isNarrow = matchMedia('(min-width: 720px) and (max-width: 1359px)').matches;
+// A phone shows cards instead of columns, so there the width does not matter.
+const fitsScreen = (shown) => shown === true || (shown !== false && (innerWidth < 720 || innerWidth >= shown));
 
 function initialVisibility() {
   let saved;
@@ -72,8 +72,7 @@ function initialVisibility() {
   return Object.fromEntries(
     labels.columns.map(([id, , , shown]) => [
       id,
-      id === 'code' ||
-        (id !== 'name' && (hasOwnColumns ? saved.includes(id) : shown === true || (shown === 'wide' && !isNarrow))),
+      id === 'code' || (id !== 'name' && (hasOwnColumns ? saved.includes(id) : fitsScreen(shown))),
     ]),
   );
 }
@@ -81,9 +80,8 @@ function initialVisibility() {
 const search = createStockSearch(stocks);
 const results = computed(() => search(filters.q));
 const suggestions = computed(() => filterRows(results.value, filters));
-const filtered = computed(() =>
-  filters.stock ? suggestions.value.filter((stock) => stock.code === filters.stock) : suggestions.value,
-);
+const isPicked = (stock) => !filters.stock || stock.code === filters.stock;
+const filtered = computed(() => suggestions.value.filter(isPicked));
 const sort = columns.find((col) => col.enableSorting && col.id === params.get('sort'));
 const table = useVueTable({
   get data() {
@@ -111,9 +109,12 @@ const cells = computed(() =>
     isChange: ['change', 'return'].includes(column.columnDef.meta.kind),
   })),
 );
-const sortOptions = columns.filter((col) => col.enableSorting).map((col) => ({ id: col.id, label: col.header }));
+const sortOptions = [
+  { id: '', label: labels.sortDefault },
+  ...columns.filter((col) => col.enableSorting).map((col) => ({ id: col.id, label: col.header })),
+];
 const sectors = computed(() => {
-  const rows = filterRows(results.value, { ...filters, sector: 'all' });
+  const rows = filterRows(results.value, { ...filters, sector: 'all' }).filter(isPicked);
   const all = { name: 'all', icon: 'table-2' };
 
   return [all, ...SECTORS].map((sector) => {
@@ -126,7 +127,7 @@ const sectors = computed(() => {
     return {
       ...sector,
       key: sector.name,
-      name,
+      name: sector.shortName ?? name,
       title: name,
       count: formatNumber(count, labels.locale),
       figure: cellText(median, 'return', labels.locale),
@@ -140,7 +141,7 @@ const countLabel = computed(() =>
   labels.rowsShown.replace('{count}', formatNumber(filtered.value.length, labels.locale)),
 );
 const root = ref(null);
-const { showTop } = useGrid(root);
+const { showTop } = useGrid(root, () => [{ ...filters }, table.getState().sorting]);
 const rows = computed(() => table.getRowModel().rows);
 const trends = shallowRef(null);
 const period = ref(params.get('period') === '1y' ? '1y' : '3m');
@@ -232,6 +233,14 @@ function clearCompare() {
   selectedCodes.value = new Set();
 }
 
+// The first column sorts by its code and by its name.
+function ariaSort(column) {
+  const [sort] = table.getState().sorting;
+  const ids = column.id === 'code' ? ['code', 'name'] : [column.id];
+
+  return ids.includes(sort?.id) ? (sort.desc ? 'descending' : 'ascending') : undefined;
+}
+
 function columnClasses(column) {
   const { kind } = column.columnDef.meta;
 
@@ -248,7 +257,13 @@ const isCompareDisabled = (code) => !selectedCodes.value.has(code) && selectedCo
 <template>
   <section ref="root" class="grid-explorer" :aria-label="labels.search">
     <GridIntro :facts="labels.facts" :download-href="labels.downloadHref" :download-label="labels.downloadAll">
-      <StockCombo v-model:query="filters.q" v-model:stock="filters.stock" :stocks="suggestions" :labels="labels" />
+      <StockCombo
+        has-shortcut
+        v-model:query="filters.q"
+        v-model:stock="filters.stock"
+        :stocks="suggestions"
+        :labels="labels"
+      />
     </GridIntro>
     <StatStrip v-model="filters.sector" :items="sectors" :label="labels.sector" />
     <div class="grid-body">
@@ -308,7 +323,7 @@ const isCompareDisabled = (code) => !selectedCodes.value.has(code) && selectedCo
                 :key="col.id"
                 scope="col"
                 :class="columnClasses(col)"
-                :aria-sort="col.getIsSorted() ? (col.getIsSorted() === 'asc' ? 'ascending' : 'descending') : undefined"
+                :aria-sort="ariaSort(col)"
               >
                 <div v-if="col.id === 'trend'" class="flex items-center gap-1" role="group" :aria-label="labels.range">
                   <button
@@ -320,6 +335,11 @@ const isCompareDisabled = (code) => !selectedCodes.value.has(code) && selectedCo
                   >
                     {{ label }}
                   </button>
+                </div>
+                <div v-else-if="col.id === 'code'" class="sort-pair-group">
+                  <SortButton v-for="id in ['code', 'name']" :key="id" :column="table.getColumn(id)">{{
+                    table.getColumn(id).columnDef.header
+                  }}</SortButton>
                 </div>
                 <SortButton v-else :column="col">{{ col.columnDef.header }}</SortButton>
               </th>

@@ -12,16 +12,17 @@ export const getStaticPaths = () => localePaths();
 
 const locale = Astro.currentLocale ?? 'id';
 const stocks = allStocks().map(stockSummary);
-const WIDE = 'wide';
-// The id, the label, the kind, and whether the table shows it: always, on a wide screen only, or on request.
+// With every column, the table needs this width.
+const WIDE = 1360;
+// The id, the label, the kind, and whether the table shows it: always, from a width in pixels, or only on request.
 const COLUMNS = [
-  ['code', m.col_stock(), 'text', true],
+  ['code', m.col_code(), 'text', true],
   ['name', m.col_name(), 'text', false],
   ['sub_sector', m.col_sub_sector(), 'text', false],
   ['status', m.col_status(), 'text', false],
   ['close', m.col_close(), 'number', true],
   ['trend', m.trend(), 'chart', true],
-  ['change', m.col_change(), 'change', true],
+  ['change', m.col_change(), 'change', 840],
   ['return_1y', m.col_return_1y(), 'return', true],
   ['sector', m.col_sector(), 'text', false],
   ['board', m.col_board(), 'text', false],
@@ -58,6 +59,7 @@ const pageData = {
   sectorMedianTitle: m.sector_median_title({ count: '{count}' }),
   trend: m.trend(),
   allBoards: m.board_all(),
+  sortDefault: m.sort_default(),
   sortBy: m.sort_by(),
   sortDirection: m.sort_direction(),
   sortAsc: m.sort_asc(),

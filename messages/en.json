@@ -218,10 +218,11 @@
   "sector_median_title": "Median 1-year return of {count} stocks",
   "board_all": "All boards",
   "csv_title": "Download the filtered stocks as CSV",
+  "sort_default": "Default order",
   "sort_by": "Sort by",
   "sort_direction": "Reverse the order",
   "sort_asc": "Ascending: smallest first",
   "sort_desc": "Descending: largest first",
-  "col_stock": "Stock",
+  "col_code": "Code",
   "compare_col_header": "Compare"
 }
