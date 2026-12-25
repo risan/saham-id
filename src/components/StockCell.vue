@@ -24,7 +24,7 @@ const tag = computed(() => {
 
   return props.stock.board === WATCH_BOARD ? WATCH_BOARD : undefined;
 });
-const details = computed(() => [props.stock.name, props.stock.sector].filter(Boolean).join(' · '));
+const describe = (sector) => [props.stock.name, sector].filter(Boolean).join(' · ');
 const figures = computed(() =>
   props.labels.columns
     .filter(([id]) => CARD_COLUMNS.includes(id))
@@ -42,9 +42,9 @@ const figures = computed(() =>
     <div class="item-text">
       <div class="item-line">
         <a :href="labels.hrefBase + stock.code + '/'">{{ stock.code }}</a>
-        <span v-if="tag" class="item-tags"><span class="tag tag-stale">{{ tag }}</span></span>
+        <span v-if="tag" class="item-tags" :title="tag"><span class="tag tag-stale">{{ tag }}</span></span>
       </div>
-      <div class="item-sub" :title="details">{{ details }}</div>
+      <div class="item-sub" :title="describe(stock.sector)">{{ describe(look.shortName ?? stock.sector) }}</div>
     </div>
   </div>
   <div class="card-main">
@@ -66,6 +66,10 @@ const figures = computed(() =>
 @media (max-width: 719px) {
   .item-line {
     display: flex;
+    flex-wrap: nowrap;
+  }
+  .item-line a {
+    flex: none;
   }
   .item-tags {
     align-self: center;
