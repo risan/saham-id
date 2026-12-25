@@ -5,7 +5,7 @@ import test from 'node:test';
 
 const scrapeWorkflow = await fs.readFile(new URL('../.github/workflows/scrape.yml', import.meta.url), 'utf8');
 const homeFetchScript = await fs.readFile(new URL('./home-fetch.sh', import.meta.url), 'utf8');
-const ciWorkflow = await fs.readFile(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
+const ciWorkflow = await fs.readFile(new URL('../.github/workflows/check.yml', import.meta.url), 'utf8');
 const packageScripts = JSON.parse(await fs.readFile(new URL('../package.json', import.meta.url), 'utf8')).scripts;
 
 const decide = (requested = 'all', date = '2026-12-16') => {
