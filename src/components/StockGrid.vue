@@ -245,7 +245,8 @@ function exportCsv() {
   link.href = URL.createObjectURL(new Blob([rowsToCsv(stocks, ['code', 'name', ...keys])], { type: 'text/csv' }));
   link.download = 'stocks.csv';
   link.click();
-  URL.revokeObjectURL(link.href);
+  // Safari reads the file only after its own question to the reader.
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
 
 function toggleCompare(code) {

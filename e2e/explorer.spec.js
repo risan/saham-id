@@ -58,17 +58,25 @@ test('ticked stocks open in the comparison, also when the click is beside the bo
   const picked = (await codes(page)).slice(0, 2);
 
   await page.locator('.compare-actions a').click();
-  await expect(page).toHaveURL(`/compare/?items=${picked.join(',')}`);
+  await expect(page).toHaveURL(
+    (url) => url.pathname === '/compare/' && url.searchParams.get('items') === picked.join(','),
+  );
 });
 
 test('the chart of a year goes the same way as the return next to it', async ({ page, open }) => {
   await open('/?sort=return_1y&dir=desc', PHONE);
 
+  await expect(page.locator('.card-main svg').first()).toBeVisible();
+
   const series = await (await page.request.get('/sparklines.json')).json();
 
-  for (const row of await rows(page)
+  const cards = await rows(page)
     .filter({ has: page.locator('.card-main svg') })
-    .all()) {
+    .all();
+
+  expect(cards.length).toBeGreaterThan(10);
+
+  for (const row of cards) {
     const code = await row.locator('.item-line a').textContent();
     const shown = Number(
       (await row.locator('.card-main b').textContent()).replace(/[.+%]/g, '').replace('−', '-').replace(',', '.'),
@@ -76,6 +84,12 @@ test('the chart of a year goes the same way as the return next to it', async ({ 
     const line = series[code]['1y'];
 
     expect(Math.abs((line.at(-1) / line[0] - 1) * 100 - shown), code).toBeLessThan(0.02);
+
+    // The line starts at the dashed level and ends at the dot; a lower number is higher on the screen.
+    const start = Number(await row.locator('.card-main .sparkline-start').getAttribute('y1'));
+    const end = Number(await row.locator('.card-main circle').getAttribute('cy'));
+
+    expect(Math.sign(start - end), code).toBe(Math.sign(shown));
   }
 });
 
