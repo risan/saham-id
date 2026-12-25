@@ -30,6 +30,7 @@
   "columns_group_market": "Pasar",
   "columns_group_fundamentals": "Fundamental",
   "rows_shown": "{count} saham",
+  "rows_shown_one": "1 saham",
   "period_3m": "3B",
   "trend": "Tren",
   "page_size": "Baris per halaman",

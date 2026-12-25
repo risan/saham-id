@@ -6,3 +6,4 @@ dist/
 .claude/worktrees/
 src/paraglide/
 *.tmp
+test-results/

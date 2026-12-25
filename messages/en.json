@@ -30,6 +30,7 @@
   "columns_group_market": "Market",
   "columns_group_fundamentals": "Fundamentals",
   "rows_shown": "{count} stocks",
+  "rows_shown_one": "1 stock",
   "period_3m": "3M",
   "trend": "Trend",
   "page_size": "Rows per page",
