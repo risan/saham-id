@@ -2,15 +2,21 @@
 import { computed, reactive, ref, shallowRef, watch, watchEffect } from 'vue';
 import { getCoreRowModel, getPaginationRowModel, getSortedRowModel, useVueTable } from '@tanstack/vue-table';
 import { PopoverRoot, PopoverTrigger, PopoverContent, PopoverPortal } from 'reka-ui';
-import { cellText, createStockSearch, filterRows, rowsToCsv } from '../lib/explorer.js';
+import { cellText, changeClass, createStockSearch, filterRows, rowsToCsv, summarizeRows } from '../lib/explorer.js';
 import { MAX_COMPARE_ITEMS } from '../lib/compare.js';
+import { formatNumber, tightenSeparators } from '../lib/format.js';
 import { icon } from '../lib/icons.js';
+import { SECTORS } from '../lib/sectors.js';
+import { openRow, useGrid } from '../lib/use-grid.js';
 import CompareBar from './CompareBar.vue';
+import GridIntro from './GridIntro.vue';
 import GridPager from './GridPager.vue';
-import GridSelect from './GridSelect.vue';
-import SectorCombo from './SectorCombo.vue';
+import SegFilter from './SegFilter.vue';
 import SortButton from './SortButton.vue';
+import SortPicker from './SortPicker.vue';
 import Sparkline from './Sparkline.vue';
+import StatStrip from './StatStrip.vue';
+import StockCell from './StockCell.vue';
 import StockCombo from './StockCombo.vue';
 
 const { stocks, labels } = defineProps({ stocks: Array, labels: Object });
@@ -21,18 +27,18 @@ if (!filters.q && stocks.some((stock) => stock.code === params.get('stock'))) {
   filters.stock = params.get('stock');
 }
 
-const options = {};
-for (const key of ['sector', 'board', 'status']) {
-  const choices =
-    key === 'status'
-      ? Object.keys(labels.statusLabels)
-      : [...new Set(stocks.map((stock) => stock[key]).filter(Boolean))].sort();
-  options[key] = ['all', ...choices].map((value) => ({
-    value,
-    label: value === 'all' ? labels.all : (labels.statusLabels[value] ?? value),
-  }));
-
-  if (choices.includes(params.get(key)) || params.get(key) === 'all') {
+const choices = {
+  sector: SECTORS.map((sector) => sector.name),
+  board: ['Utama', 'Pengembangan', 'Akselerasi', 'Pemantauan Khusus'],
+  status: Object.keys(labels.statusLabels),
+};
+const BOARDS = [{ value: 'all', label: labels.allBoards }, ...choices.board.map((value) => ({ value, label: value }))];
+const STATUSES = [
+  ...choices.status.map((value) => ({ value, label: labels.statusLabels[value] })),
+  { value: 'all', label: labels.all },
+];
+for (const [key, values] of Object.entries(choices)) {
+  if (values.includes(params.get(key)) || params.get(key) === 'all') {
     filters[key] = params.get(key);
   }
 }
@@ -43,12 +49,14 @@ const columns = labels.columns.map(([id, header, kind]) => ({
   header,
   meta: { kind },
   accessorFn: (stock) => stock[id] ?? undefined,
-  enableHiding: id !== 'code',
   enableSorting: kind !== 'chart',
   sortingFn: kind === 'text' ? 'text' : 'basic',
   sortDescFirst: kind !== 'text',
   sortUndefined: 'last',
 }));
+
+// With all its columns, the table needs this width. A phone shows cards instead of columns.
+const isNarrow = matchMedia('(min-width: 720px) and (max-width: 1359px)').matches;
 
 function initialVisibility() {
   let saved;
@@ -58,9 +66,15 @@ function initialVisibility() {
     // Storage may be disabled.
   }
 
-  const valid = Array.isArray(saved) && columns.some((column) => saved.includes(column.id));
+  const hasOwnColumns = Array.isArray(saved) && columns.some((column) => saved.includes(column.id));
+
+  // The first column shows the name too, so the name has no column of its own; it is there to sort by.
   return Object.fromEntries(
-    labels.columns.map(([id, , , visible]) => [id, id === 'code' || (valid ? saved.includes(id) : visible)]),
+    labels.columns.map(([id, , , shown]) => [
+      id,
+      id === 'code' ||
+        (id !== 'name' && (hasOwnColumns ? saved.includes(id) : shown === true || (shown === 'wide' && !isNarrow))),
+    ]),
   );
 }
 
@@ -89,14 +103,51 @@ const table = useVueTable({
 });
 
 const visible = computed(() => table.getVisibleLeafColumns());
-const cells = computed(() => visible.value.map(({ id, columnDef }) => ({ id, kind: columnDef.meta.kind })));
+const cells = computed(() =>
+  visible.value.map((column) => ({
+    id: column.id,
+    kind: column.columnDef.meta.kind,
+    classes: columnClasses(column),
+    isChange: ['change', 'return'].includes(column.columnDef.meta.kind),
+  })),
+);
+const sortOptions = columns.filter((col) => col.enableSorting).map((col) => ({ id: col.id, label: col.header }));
+const sectors = computed(() => {
+  const rows = filterRows(results.value, { ...filters, sector: 'all' });
+  const all = { name: 'all', icon: 'table-2' };
+
+  return [all, ...SECTORS].map((sector) => {
+    const isAll = sector === all;
+    const { count, returnCount, median } = summarizeRows(
+      isAll ? rows : rows.filter((row) => row.sector === sector.name),
+    );
+    const name = isAll ? labels.allSectors : sector.name;
+
+    return {
+      ...sector,
+      key: sector.name,
+      name,
+      title: name,
+      count: formatNumber(count, labels.locale),
+      figure: cellText(median, 'return', labels.locale),
+      figureClass: changeClass(median),
+      figureNote: labels.sectorMedian,
+      figureTitle: labels.sectorMedianTitle.replace('{count}', formatNumber(returnCount, labels.locale)),
+    };
+  });
+});
+const countLabel = computed(() =>
+  labels.rowsShown.replace('{count}', formatNumber(filtered.value.length, labels.locale)),
+);
+const root = ref(null);
+const { showTop } = useGrid(root);
 const rows = computed(() => table.getRowModel().rows);
 const trends = shallowRef(null);
 const period = ref(params.get('period') === '1y' ? '1y' : '3m');
 const selectedCodes = ref(new Set());
 const compareHref = computed(() => `${labels.compareHref}?items=${[...selectedCodes.value].join(',')}`);
 const columnIdsByGroup = {
-  company: ['code', 'name', 'sub_sector', 'status', 'sector', 'board', 'last_date'],
+  company: ['sub_sector', 'status', 'sector', 'board', 'last_date'],
   market: ['close', 'trend', 'change', 'volume', 'value', 'market_value', 'return_1y'],
   fundamentals: ['pe_ratio', 'pb_ratio', 'roe', 'eps_ttm'],
 };
@@ -106,24 +157,18 @@ const columnGroups = Object.entries(columnIdsByGroup).map(([id, ids]) => ({
   columns: table.getAllLeafColumns().filter((column) => ids.includes(column.id)),
 }));
 
-watch(
-  () => table.getColumn('trend').getIsVisible(),
-  async (shown) => {
-    if (!shown || trends.value) {
-      return;
+// The cards of a phone show the trend too, so it loads even when its column is hidden.
+async function loadTrends() {
+  try {
+    const response = await fetch('/sparklines.json');
+    if (response.ok) {
+      trends.value = await response.json();
     }
-
-    try {
-      const response = await fetch('/sparklines.json');
-      if (response.ok) {
-        trends.value = await response.json();
-      }
-    } catch {
-      // Offline users can still browse the embedded stock summaries.
-    }
-  },
-  { immediate: true },
-);
+  } catch {
+    // Offline users can still browse the embedded stock summaries.
+  }
+}
+loadTrends();
 
 watch(visible, (cols) => {
   try {
@@ -162,10 +207,10 @@ watchEffect(() => {
 });
 
 function exportCsv() {
-  const keys = visible.value.map((col) => col.id).filter((key) => key !== 'trend');
+  const keys = visible.value.map((col) => col.id).filter((key) => !['code', 'trend'].includes(key));
   const stocks = table.getPrePaginationRowModel().rows.map((row) => row.original);
   const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([rowsToCsv(stocks, keys)], { type: 'text/csv' }));
+  link.href = URL.createObjectURL(new Blob([rowsToCsv(stocks, ['code', 'name', ...keys])], { type: 'text/csv' }));
   link.download = 'stocks.csv';
   link.click();
   URL.revokeObjectURL(link.href);
@@ -187,146 +232,145 @@ function clearCompare() {
   selectedCodes.value = new Set();
 }
 
-function color(key, value) {
-  if ((key === 'change' || key === 'return_1y') && value) {
-    return value > 0 ? 'var(--up)' : 'var(--down)';
-  }
+function columnClasses(column) {
+  const { kind } = column.columnDef.meta;
+
+  return {
+    'c-main': column.id === 'code',
+    num: !['text', 'chart'].includes(kind),
+    'is-sorted': Boolean(column.getIsSorted()),
+  };
 }
+
+const isCompareDisabled = (code) => !selectedCodes.value.has(code) && selectedCodes.value.size >= MAX_COMPARE_ITEMS;
 </script>
 
 <template>
-  <section class="grid-explorer" :aria-label="labels.search">
-    <div class="toolbar flex flex-wrap items-center gap-2">
-      <div class="search">
-        <StockCombo v-model:query="filters.q" v-model:stock="filters.stock" :stocks="suggestions" :labels="labels" />
-      </div>
-      <SectorCombo
-        v-model="filters.sector"
-        :options="options.sector"
-        :label="labels.sector"
-        :clear-label="labels.clearSector"
-        :empty-label="labels.noSectors"
-        :placeholder="labels.searchSector"
-      />
-      <GridSelect
-        v-for="key in ['board', 'status']"
-        :key="key"
-        :id="key"
-        :label="labels[key]"
-        :options="options[key]"
-        v-model="filters[key]"
-      />
-      <div class="actions flex items-center gap-2">
-        <PopoverRoot>
-          <PopoverTrigger id="columns-btn" class="btn"
-            ><span v-html="icon('columns-3', { size: 15 })"></span>{{ labels.chooseColumns }}</PopoverTrigger
-          >
-          <PopoverPortal>
-            <PopoverContent
-              class="columns-pop"
-              align="end"
-              :side-offset="6"
-              :collision-padding="10"
-              :aria-label="labels.chooseColumns"
+  <section ref="root" class="grid-explorer" :aria-label="labels.search">
+    <GridIntro :facts="labels.facts" :download-href="labels.downloadHref" :download-label="labels.downloadAll">
+      <StockCombo v-model:query="filters.q" v-model:stock="filters.stock" :stocks="suggestions" :labels="labels" />
+    </GridIntro>
+    <StatStrip v-model="filters.sector" :items="sectors" :label="labels.sector" />
+    <div class="grid-body">
+      <div class="toolbar">
+        <span id="count" class="result-count" aria-live="polite">{{ countLabel }}</span>
+        <SegFilter v-model="filters.board" :options="BOARDS" :label="labels.board" />
+        <SegFilter v-model="filters.status" :options="STATUSES" :label="labels.status" />
+        <SortPicker :table="table" :options="sortOptions" :labels="labels" />
+        <div class="toolbar-actions">
+          <PopoverRoot>
+            <PopoverTrigger id="columns-btn" class="btn btn-columns"
+              ><span v-html="icon('columns-3', { size: 14 })"></span>{{ labels.chooseColumns }}</PopoverTrigger
             >
-              <div class="columns-grid">
-                <section v-for="group in columnGroups" :key="group.id" class="column-group">
-                  <h3>{{ group.label }}</h3>
-                  <label v-for="column in group.columns" :key="column.id" class="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      :disabled="!column.getCanHide()"
-                      :checked="column.getIsVisible()"
-                      @change="column.toggleVisibility()"
-                    />
-                    {{ column.columnDef.header }}
-                  </label>
-                </section>
-              </div>
-            </PopoverContent>
-          </PopoverPortal>
-        </PopoverRoot>
-        <button
-          class="btn"
-          id="export"
-          data-pagepulse-click="Download data"
-          :disabled="!filtered.length"
-          @click="exportCsv"
-        >
-          <span v-html="icon('download', { size: 15 })"></span>{{ labels.exportCsv }}
-        </button>
-      </div>
-    </div>
-
-    <div class="table-scroll">
-      <table class="tbl" id="table">
-        <thead>
-          <tr>
-            <th
-              v-for="col in visible"
-              :key="col.id"
-              scope="col"
-              :class="{ num: col.columnDef.meta.kind !== 'text' }"
-              :aria-sort="col.getIsSorted() ? (col.getIsSorted() === 'asc' ? 'ascending' : 'descending') : undefined"
-            >
-              <div
-                v-if="col.id === 'trend'"
-                class="flex items-center justify-center gap-1"
-                role="group"
-                :aria-label="labels.range"
+            <PopoverPortal>
+              <PopoverContent
+                class="columns-pop"
+                align="end"
+                :side-offset="6"
+                :collision-padding="10"
+                :aria-label="labels.chooseColumns"
               >
-                <button
-                  v-for="(label, key) in labels.periods"
-                  :key="key"
-                  class="range"
-                  :aria-pressed="period === key"
-                  @click="period = key"
-                >
-                  {{ label }}
-                </button>
-              </div>
-              <SortButton v-else :column="col">{{ col.columnDef.header }}</SortButton>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="{ original: stock } in rows" :key="stock.code">
-            <td
-              v-for="{ id, kind } in cells"
-              :key="id"
-              :class="[id, { 'num mono': kind !== 'text' }]"
-              :style="{ color: color(id, stock[id]) }"
+                <div class="columns-grid">
+                  <section v-for="group in columnGroups" :key="group.id" class="column-group">
+                    <h3>{{ group.label }}</h3>
+                    <label v-for="column in group.columns" :key="column.id" class="flex items-center gap-2">
+                      <input type="checkbox" :checked="column.getIsVisible()" @change="column.toggleVisibility()" />
+                      {{ column.columnDef.header }}
+                    </label>
+                  </section>
+                </div>
+              </PopoverContent>
+            </PopoverPortal>
+          </PopoverRoot>
+          <button
+            class="btn"
+            id="export"
+            data-pagepulse-click="Download data"
+            :title="labels.csvTitle"
+            :aria-label="labels.csvTitle"
+            :disabled="!filtered.length"
+            @click="exportCsv"
+          >
+            <span v-html="icon('download', { size: 14 })"></span><span class="btn-label">CSV</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="table-scroll">
+        <table class="tbl" id="table">
+          <thead>
+            <tr>
+              <th class="c-compare" scope="col">
+                <span class="visually-hidden">{{ labels.compareHeader }}</span>
+              </th>
+              <th
+                v-for="col in visible"
+                :key="col.id"
+                scope="col"
+                :class="columnClasses(col)"
+                :aria-sort="col.getIsSorted() ? (col.getIsSorted() === 'asc' ? 'ascending' : 'descending') : undefined"
+              >
+                <div v-if="col.id === 'trend'" class="flex items-center gap-1" role="group" :aria-label="labels.range">
+                  <button
+                    v-for="(label, key) in labels.periods"
+                    :key="key"
+                    class="range"
+                    :aria-pressed="period === key"
+                    @click="period = key"
+                  >
+                    {{ label }}
+                  </button>
+                </div>
+                <SortButton v-else :column="col">{{ col.columnDef.header }}</SortButton>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="{ original: stock } in rows"
+              :key="stock.code"
+              :data-href="labels.hrefBase + stock.code + '/'"
+              @click="openRow($event, labels.hrefBase + stock.code + '/')"
             >
-              <div v-if="id === 'code'" class="flex items-center">
-                <input
-                  class="compare-checkbox"
-                  type="checkbox"
-                  :checked="selectedCodes.has(stock.code)"
-                  :disabled="!selectedCodes.has(stock.code) && selectedCodes.size >= MAX_COMPARE_ITEMS"
-                  :aria-label="labels.selectStock.replace('{code}', stock.code)"
-                  @change="toggleCompare(stock.code)"
+              <td class="c-compare">
+                <label class="compare-hit">
+                  <input
+                    class="compare-checkbox"
+                    type="checkbox"
+                    :checked="selectedCodes.has(stock.code)"
+                    :disabled="isCompareDisabled(stock.code)"
+                    :aria-label="labels.selectStock.replace('{code}', stock.code)"
+                    @change="toggleCompare(stock.code)"
+                  />
+                </label>
+              </td>
+              <td
+                v-for="{ id, kind, classes, isChange } in cells"
+                :key="id"
+                :class="[classes, isChange && changeClass(stock[id])]"
+              >
+                <StockCell v-if="id === 'code'" :stock="stock" :trend="trends?.[stock.code]?.['1y']" :labels="labels" />
+                <Sparkline
+                  v-else-if="id === 'trend'"
+                  :series="trends?.[stock.code]?.[period]"
+                  :label="stock.code + ' · ' + labels.periods[period]"
                 />
-                <a class="mono" :href="labels.hrefBase + stock.code + '/'">{{ stock.code }}</a>
-              </div>
-              <Sparkline
-                v-else-if="id === 'trend'"
-                :series="trends?.[stock.code]?.[period]"
-                :label="stock.code + ' · ' + labels.periods[period]"
-              />
-              <template v-else-if="id === 'status'">{{ labels.statusLabels[stock.status] ?? stock.status }}</template>
-              <span v-else :title="kind === 'text' ? stock[id] : undefined">{{
-                cellText(stock[id], kind, labels.locale)
-              }}</span>
-            </td>
-          </tr>
-          <tr v-if="!rows.length">
-            <td :colspan="visible.length" class="empty">
-              {{ labels.empty }}
-              <button class="btn" @click="Object.assign(filters, defaults)">{{ labels.reset }}</button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+                <template v-else-if="id === 'status'">{{ labels.statusLabels[stock.status] ?? stock.status }}</template>
+                <span v-else-if="kind === 'text'" class="cell-text" :title="stock[id]">{{
+                  cellText(stock[id], kind, labels.locale)
+                }}</span>
+                <span v-else v-html="tightenSeparators(cellText(stock[id], kind, labels.locale))"></span>
+              </td>
+            </tr>
+            <tr v-if="!rows.length">
+              <td :colspan="visible.length + 1" class="empty">
+                {{ labels.empty }}
+                <button class="btn" @click="Object.assign(filters, defaults)">{{ labels.reset }}</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
     <CompareBar
       :count="selectedCodes.size"
@@ -337,43 +381,22 @@ function color(key, value) {
       data-pagepulse-click="Compare stocks"
       @clear="clearCompare"
     />
-    <GridPager :table="table" :count="labels.rowsShown.replace('{count}', filtered.length)" :labels="labels" />
+    <GridPager :table="table" :count="countLabel" :labels="labels" @turn="showTop" />
   </section>
 </template>
 
 <style scoped>
-.tbl td > span {
+.cell-text {
   display: block;
-  max-width: clamp(10rem, 15vw, 18rem);
+  max-width: clamp(8rem, 13vw, 14rem);
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.tbl td.sector span {
-  max-width: clamp(8rem, 13vw, 14rem);
-}
-.tbl td.code,
-.tbl th:first-child {
-  position: sticky;
-  left: 0;
-  z-index: 1;
-  border-right: 1px solid var(--rule);
-}
-.tbl td.code {
-  background: var(--surface);
-}
-.tbl tr:hover td.code {
-  background: var(--panel);
-}
-.tbl td .compare-checkbox {
-  margin-right: 7px;
-}
-.tbl th:first-child :deep(.sort) {
-  padding-left: 21px;
-}
 .tbl .range {
-  padding: 4px 10px;
+  height: 24px;
+  padding: 0 var(--s-3);
   border: none;
-  border-radius: 5px;
+  border-radius: var(--r-1);
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -386,30 +409,5 @@ function color(key, value) {
   background: var(--surface);
   box-shadow: 0 0 0 1px var(--rule-strong);
   color: var(--accent);
-}
-@media (min-width: 1200px) and (max-width: 1320px) {
-  .tbl td,
-  .tbl th {
-    padding-inline: 5px;
-  }
-}
-@media (max-width: 719px) {
-  .toolbar {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .search,
-  .actions {
-    grid-column: 1 / -1;
-  }
-  .toolbar > :nth-child(2) {
-    grid-column: 1 / -1;
-  }
-  .toolbar :deep(.btn) {
-    flex: 1;
-  }
-  .tbl td.name span {
-    max-width: 6.5rem;
-  }
 }
 </style>

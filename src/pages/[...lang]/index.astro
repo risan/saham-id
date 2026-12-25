@@ -1,7 +1,8 @@
 ---
 import Base from '../../layouts/Base.astro';
-import { allStocks, stockSummary } from '../../lib/data.js';
+import { allStocks, latestDataDate, stockSummary } from '../../lib/data.js';
 import { MAX_COMPARE_ITEMS } from '../../lib/compare.js';
+import { formatDate, formatNumber } from '../../lib/format.js';
 import { localePaths, localizeHref } from '../../lib/i18n.js';
 import StockGrid from '../../components/StockGrid.vue';
 import '../../styles/grid.css';
@@ -11,26 +12,31 @@ export const getStaticPaths = () => localePaths();
 
 const locale = Astro.currentLocale ?? 'id';
 const stocks = allStocks().map(stockSummary);
+const WIDE = 'wide';
+// The id, the label, the kind, and whether the table shows it: always, on a wide screen only, or on request.
 const COLUMNS = [
-  ['code', m.col_code(), 'text', true],
-  ['name', m.col_name(), 'text', true],
+  ['code', m.col_stock(), 'text', true],
+  ['name', m.col_name(), 'text', false],
   ['sub_sector', m.col_sub_sector(), 'text', false],
   ['status', m.col_status(), 'text', false],
   ['close', m.col_close(), 'number', true],
   ['trend', m.trend(), 'chart', true],
-  ['change', m.col_change(), 'number', true],
-  ['sector', m.col_sector(), 'text', true],
-  ['board', m.col_board(), 'text', true],
-  ['volume', m.col_volume(), 'number', true],
-  ['value', m.col_value(), 'number', true],
+  ['change', m.col_change(), 'change', true],
+  ['return_1y', m.col_return_1y(), 'return', true],
+  ['sector', m.col_sector(), 'text', false],
+  ['board', m.col_board(), 'text', false],
+  ['volume', m.col_volume(), 'number', WIDE],
+  ['value', m.col_value(), 'number', WIDE],
   ['market_value', m.col_market_value(), 'number', true],
-  ['return_1y', m.col_return_1y(), 'percent', true],
-  ['pe_ratio', m.col_pe_ratio(), 'ratio', false],
-  ['pb_ratio', m.col_pb_ratio(), 'ratio', false],
-  ['roe', m.col_roe(), 'percent', false],
+  ['pe_ratio', m.col_pe_ratio(), 'ratio', WIDE],
+  ['pb_ratio', m.col_pb_ratio(), 'ratio', WIDE],
+  ['roe', m.col_roe(), 'percent', WIDE],
   ['eps_ttm', m.col_eps_ttm(), 'ratio', false],
   ['last_date', m.col_last_date(), 'text', false],
 ];
+const SOURCE_COUNT = 3;
+const bold = (text) => `<b>${text}</b>`;
+const count = (value) => formatNumber(value, locale);
 
 const pageData = {
   locale,
@@ -39,9 +45,23 @@ const pageData = {
   placeholder: m.search_placeholder(),
   sector: m.filter_sector(),
   clearSearch: m.clear_search(),
-  clearSector: m.clear_sector(),
-  searchSector: m.search_sector(),
-  noSectors: m.no_sectors(),
+  facts: [
+    m.stat_stocks({ count: bold(count(stocks.length)) }),
+    m.stat_active({ count: bold(count(stocks.filter((stock) => stock.status === 'active').length)) }),
+    m.stat_updated({ date: bold(formatDate(latestDataDate(), locale)) }),
+    m.stat_sources({ count: bold(SOURCE_COUNT) }),
+  ],
+  downloadHref: localizeHref('/download/', locale),
+  downloadAll: m.home_lede_download(),
+  allSectors: m.sector_all(),
+  sectorMedian: m.sector_median(),
+  sectorMedianTitle: m.sector_median_title({ count: '{count}' }),
+  trend: m.trend(),
+  allBoards: m.board_all(),
+  sortBy: m.sort_by(),
+  sortDirection: m.sort_direction(),
+  sortAsc: m.sort_asc(),
+  sortDesc: m.sort_desc(),
   board: m.filter_board(),
   status: m.filter_status(),
   all: m.filter_all(),
@@ -51,7 +71,8 @@ const pageData = {
     market: m.columns_group_market(),
     fundamentals: m.columns_group_fundamentals(),
   },
-  exportCsv: m.export_csv(),
+  csvTitle: m.csv_title(),
+  compareHeader: m.compare_col_header(),
   compareHref: localizeHref('/compare/', locale),
   compareSelected: m.nav_compare(),
   clearSelection: m.compare_clear_selection(),
@@ -75,6 +96,7 @@ const pageData = {
 <Base title="Saham ID" description={m.site_description()} section="stocks">
   <div class="intro grid-intro">
     <h1 class="page-title">{m.home_title()}</h1>
+    <p class="lede">{m.home_lede()}</p>
   </div>
   <StockGrid client:only="vue" stocks={stocks} labels={pageData} />
 </Base>

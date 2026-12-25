@@ -6,7 +6,6 @@ import {
   ComboboxItem,
   ComboboxPortal,
   ComboboxRoot,
-  ComboboxTrigger,
   ComboboxVirtualizer,
 } from 'reka-ui';
 import { icon } from '../lib/icons.js';
@@ -39,7 +38,7 @@ function choose(item) {
     :reset-model-value-on-clear="false"
   >
     <ComboboxAnchor class="combo-anchor">
-      <span class="lens" v-html="icon('search', { size: 15 })"></span>
+      <span class="lens" v-html="icon('search', { size: 16 })"></span>
       <ComboboxInput
         id="q"
         class="combo-search"
@@ -61,9 +60,7 @@ function choose(item) {
         @click="search('')"
         v-html="icon('x', { size: 15 })"
       ></button>
-      <ComboboxTrigger :aria-label="labels.search">
-        <span class="flex" v-html="icon('chevron-down', { size: 16 })"></span>
-      </ComboboxTrigger>
+      <kbd aria-hidden="true">/</kbd>
     </ComboboxAnchor>
     <ComboboxPortal>
       <ComboboxContent class="combo-menu stock-menu" position="popper" :side-offset="5" :collision-padding="8">
