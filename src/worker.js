@@ -1,6 +1,6 @@
 import { workerErrors } from './lib/worker-errors.js';
 
-// Does three jobs; everything else is a static asset (see `run_worker_first` in wrangler.toml).
+// Does three jobs; everything else is a static asset (see `runWorkerFirst` in cloudflare.config.ts).
 // 1. Sends a first-time visitor of "/" to the English page when Cloudflare says they are outside Indonesia.
 // 2. Sends an old stock code (page, API JSON, or CSV path) to the current code with a 301. The map comes from
 //    /stock-codes.json, so the lookup needs no redirect line per code.

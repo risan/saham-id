@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import cloudflareConfig from '../../cloudflare.config.ts';
 import worker from '../worker.js';
 
 const stockFixture = {
@@ -209,11 +209,11 @@ test('current stock codes do not redirect to themselves', async () => {
 });
 
 test('every API and CSV route family runs through the Worker', () => {
-  const config = readFileSync(new URL('../../wrangler.toml', import.meta.url), 'utf8');
+  const { runWorkerFirst } = cloudflareConfig.worker.assets;
 
-  assert.match(config, /"\/api\/\*"/);
-  assert.match(config, /"\/csv\/\*"/);
-  assert.match(config, /"\/stock-codes\.json"/);
+  for (const route of ['/api/*', '/csv/*', '/stock-codes.json']) {
+    assert.ok(runWorkerFirst.includes(route), route);
+  }
 });
 
 test('an error of the live Worker is reported, and still thrown', async (t) => {
