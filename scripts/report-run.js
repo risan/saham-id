@@ -7,11 +7,11 @@ import { Client } from '../src/vendor/ooops/index.js';
 // missed or failed day gives an email.
 const PAUSE_MINUTES = 36 * 60;
 
-// Tells Ooops! that the daily scrape ended well. When the next report is late, Ooops! sends an email. A run started by
+// Tells PagePatrol that the daily scrape ended well. When the next report is late, PagePatrol sends an email. A run started by
 // hand can fetch only one source, so it does not count.
 export async function reportRun(env = process.env) {
   if (env.GITHUB_REPOSITORY !== 'risan/saham-id' || env.GITHUB_EVENT_NAME !== 'schedule') {
-    console.log('Only a scheduled run on GitHub is reported to Ooops!.');
+    console.log('Only a scheduled run on GitHub is reported to PagePatrol.');
 
     return;
   }

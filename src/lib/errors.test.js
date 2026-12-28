@@ -35,7 +35,7 @@ test('the live site sends errors, also of components that cannot start, without 
   await client.flush();
 
   assert.equal(requests.length, 1);
-  assert.equal(requests[0].url, 'https://errors.risanb.com/api/ingest?key=82b2b1933a3b8fd156432bf8ebf9c000');
+  assert.equal(requests[0].url, 'https://patrol.risanb.com/api/ingest?key=82b2b1933a3b8fd156432bf8ebf9c000');
   assert.equal(requests[0].body.release, '0123456');
   assert.equal(requests[0].body.environment, 'production');
   assert.equal(requests[0].body.items[0].message, 'Cannot load <text>');

@@ -93,7 +93,7 @@ GitHub Actions ([`.github/workflows/scrape.yml`](.github/workflows/scrape.yml)) 
 
 `scripts/decide-sources.sh` selects sources by schedule. IDX prices, indices, and Yahoo history run daily. Financial reports run on Saturdays. Shareholder and KSEI sources run on Sundays and from the 1st through the 10th of each month. Successful data changes are committed by the workflow.
 
-A scheduled run in which every step succeeds reports to [Ooops!](https://github.com/risan/ooops), the site owner's own error tracker ([`scripts/report-run.js`](scripts/report-run.js)). When no report comes for 37 hours, Ooops! sends one email. So one missed or failed day gives an email, and a run that GitHub starts some hours late does not. A run started by hand does not count, but a scheduled run that you start again does.
+A scheduled run in which every step succeeds reports to [PagePatrol](https://github.com/risan/pagepatrol), the site owner's own error tracker ([`scripts/report-run.js`](scripts/report-run.js)). When no report comes for 37 hours, PagePatrol sends one email. So one missed or failed day gives an email, and a run that GitHub starts some hours late does not. A run started by hand does not count, but a scheduled run that you start again does.
 
 Every pull request to `main`, and every merge, runs the lint, the format check, the tests, a full build and the browser tests ([`.github/workflows/check.yml`](.github/workflows/check.yml)).
 
@@ -133,11 +133,11 @@ To connect Workers Builds, open the Cloudflare dashboard and select the `saham-i
 
 ## Visits
 
-[Pagepulse](https://github.com/risan/pagepulse), the site owner's own analytics at `stats.risanb.com`, counts the visits without cookies, and clicks on the buttons with a name in `data-pagepulse-click`. The script tag is in `src/layouts/Base.astro`. Pagepulse accepts visits only from `saham.risanb.com`, and the script does nothing on localhost.
+[PagePatrol](https://github.com/risan/pagepatrol), the site owner's own analytics at `patrol.risanb.com`, counts the visits without cookies, and clicks on the buttons with a name in `data-pagepulse-click`. The script tag is in `src/layouts/Base.astro`. PagePatrol accepts visits only from `saham.risanb.com`, and the script does nothing on localhost.
 
 ## Error reports
 
-Errors in the browser go to [Ooops!](https://github.com/risan/ooops), the site owner's own error tracker at `errors.risanb.com`. This happens only on `saham.risanb.com`, never on localhost or a preview. [`src/lib/errors.js`](src/lib/errors.js) starts it.
+Errors in the browser go to [PagePatrol](https://github.com/risan/pagepatrol), the site owner's own error tracker at `patrol.risanb.com`. This happens only on `saham.risanb.com`, never on localhost or a preview. [`src/lib/errors.js`](src/lib/errors.js) starts it.
 
 A report holds the error and its stack, the page address without the part after `?` or `#`, the browser, the screen and window size, and up to 15 recent steps: pages opened, the kind of control clicked, and failed requests. Quoted text, links, email addresses and numbers are removed from error messages, because they can hold what a visitor typed.
 
@@ -145,7 +145,7 @@ The build makes source maps, so that a report shows the original file and line. 
 
 Errors of the Worker go there too, from [`src/lib/worker-errors.js`](src/lib/worker-errors.js). Only the live Worker sends them, because `npm run cf:package` gives it a release only in a build of `main` in Workers Builds. After a deploy from your own computer they stop until the next such build.
 
-Do not edit `src/vendor/ooops`: a test compares it with its `manifest.json`. To update it, run `npm run export:app -- <this folder>/src/vendor/ooops` in a clean checkout of Ooops!.
+Do not edit `src/vendor/ooops`: a test compares it with its `manifest.json`. It is the error client of Ooops!, which PagePatrol continues, with the address of PagePatrol in `upload-maps.mjs`.
 
 ## Sources & Credits
 

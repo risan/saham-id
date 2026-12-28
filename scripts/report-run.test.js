@@ -25,7 +25,7 @@ test('reports a scheduled run', async (t) => {
   await reportRun(LIVE);
 
   assert.equal(requests.length, 1);
-  assert.equal(requests[0].url, 'https://errors.risanb.com/api/ingest?key=82b2b1933a3b8fd156432bf8ebf9c000');
+  assert.equal(requests[0].url, 'https://patrol.risanb.com/api/ingest?key=82b2b1933a3b8fd156432bf8ebf9c000');
   assert.equal(requests[0].body.environment, 'production');
   assert.deepEqual(requests[0].body.job, { name: 'daily scrape', every: 2160 });
 });
@@ -62,7 +62,7 @@ test('a refused report does not fail the job', async (t) => {
 
 test('the workflow reports last, and only after a good run', () => {
   const workflow = readFileSync(new URL('../.github/workflows/scrape.yml', import.meta.url), 'utf8');
-  const [before, last] = workflow.split(/\n {6}- name: (?=[^\n]*Ooops)/);
+  const [before, last] = workflow.split(/\n {6}- name: (?=[^\n]*PagePatrol)/);
 
   // Without an `if`, a step runs only when all steps before it succeeded.
   assert.doesNotMatch(last, /\bif:/);
