@@ -34,6 +34,19 @@ test('accepts only the exact production Worker and custom domain', () => {
   }), /exact production domain/);
 });
 
+test('rejects a route and a binding that the site does not use', () => {
+  const config = { name: 'saham-id', workersDev: false, domains: ['saham.risanb.com'] };
+
+  assert.throws(() => assertExpectedBuildOutput({
+    ...config,
+    triggers: [{ type: 'fetch', pattern: 'other.example.test/*' }],
+  }), /routes or other triggers/);
+  assert.throws(() => assertExpectedBuildOutput({
+    ...config,
+    env: { ASSETS: { type: 'assets' }, FEATURE_FLAG: { type: 'text', value: 'enabled' } },
+  }), /unexpected bindings: FEATURE_FLAG/);
+});
+
 test('Workers Builds deploys the prebuilt artifact through the project-local cf CLI', () => {
   assert.deepEqual(buildCfCiArgs(), ['deploy', '--prebuilt', '--provision=false']);
   assert.equal(cfExecutable('/project'), '/project/node_modules/.bin/cf');

@@ -3,6 +3,7 @@ import path from 'node:path';
 
 export const EXPECTED_WORKER = 'saham-id';
 export const EXPECTED_DOMAIN = 'saham.risanb.com';
+const EXPECTED_BINDINGS = ['ASSETS', 'OOOPS_RELEASE'];
 
 export function assertExpectedBuildOutput(config) {
   if (config?.name !== EXPECTED_WORKER || config?.workersDev !== false) {
@@ -13,6 +14,16 @@ export function assertExpectedBuildOutput(config) {
     || config.domains.length !== 1
     || config.domains[0] !== EXPECTED_DOMAIN) {
     throw new Error('Build Output must contain the exact production domain.');
+  }
+
+  // A route is a trigger too, so this also keeps the Worker off every other address.
+  if (config.triggers?.length > 0) {
+    throw new Error('Build Output must not contain routes or other triggers.');
+  }
+
+  const unexpected = Object.keys(config.env ?? {}).filter((name) => !EXPECTED_BINDINGS.includes(name));
+  if (unexpected.length > 0) {
+    throw new Error(`Build Output has unexpected bindings: ${unexpected.join(', ')}.`);
   }
 
   return EXPECTED_DOMAIN;

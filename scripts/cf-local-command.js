@@ -5,7 +5,7 @@ import { cfExecutable, readExpectedBuildOutput } from './cf-target.js';
 import { findZoneOwnerForHostname, listZones } from './cf-zone.js';
 
 const CF_PROFILE = 'risan';
-const CF_VERSION = '1.0.0';
+const CF_VERSION = '1.4.0';
 const CF_CLI = cfExecutable();
 
 export function assertLocalCredentialScope(zoneOwner, env) {
