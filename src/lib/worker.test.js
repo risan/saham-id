@@ -241,7 +241,7 @@ test('an error of the live Worker is reported, and still thrown', async (t) => {
   assert.equal(waiting.length, 1);
   await Promise.all(waiting);
   assert.equal(requests.length, 1);
-  assert.match(requests[0].url, /^https:\/\/errors\.risanb\.com\/api\/ingest\?key=/);
+  assert.match(requests[0].url, /^https:\/\/patrol\.risanb\.com\/api\/ingest\?key=/);
   assert.equal(requests[0].body.release, '0123456');
   assert.deepEqual(requests[0].body.items[0].sample.tags, { handler: 'fetch', request: 'GET /saham/BBCA/' });
   assert.doesNotMatch(JSON.stringify(requests), /Budi/);

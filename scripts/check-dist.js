@@ -60,7 +60,7 @@ for (const notFoundPage of ['404.html', 'en/404.html']) {
 // PagePatrol counts each page once, and lists the broken links that lead to a 404 page.
 for (const file of files.filter((name) => name.endsWith('.html'))) {
   const html = readFileSync(file, 'utf8');
-  const tags = html.match(/<script[^>]*stats\.risanb\.com[^>]*>/g) ?? [];
+  const tags = html.match(/<script[^>]*patrol\.risanb\.com[^>]*>/g) ?? [];
   const isMissing = path.basename(file) === '404.html';
 
   if (
