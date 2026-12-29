@@ -72,7 +72,13 @@ function choose(item) {
       </ComboboxTrigger>
     </ComboboxAnchor>
     <ComboboxPortal>
-      <ComboboxContent class="combo-menu stock-menu" position="popper" :side-offset="5" :collision-padding="8">
+      <ComboboxContent
+        class="combo-menu stock-menu"
+        :aria-label="labels.search"
+        position="popper"
+        :side-offset="5"
+        :collision-padding="8"
+      >
         <div v-if="!stocks.length" class="combo-empty" role="status">{{ labels.empty }}</div>
         <ComboboxVirtualizer
           v-else
