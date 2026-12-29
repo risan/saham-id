@@ -296,6 +296,8 @@ const pageData = {
       chart.over.addEventListener('pointerdown', touchCursor);
       chart.over.addEventListener('pointermove', touchCursor);
       chart.over.addEventListener('pointercancel', hide);
+      // A sideways finger moves the tooltip, and a vertical one still scrolls the page.
+      chart.over.style.touchAction = 'pan-y';
       chart.hooks.setCursor.push(update);
     }
 

@@ -578,6 +578,8 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
 
         for (const plot of [pricePlot, volPlot]) {
           attachZoomReset(plot, document.getElementById('zoom-reset'), render);
+          // A sideways finger moves the tooltip, and a vertical one still scrolls the page.
+          plot.over.style.touchAction = 'pan-y';
           plot.over.addEventListener('pointerenter', () => {
             active = true;
           });
