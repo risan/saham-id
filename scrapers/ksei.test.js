@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { zipSync, strToU8 } from 'fflate';
 import { HttpError } from './lib.js';
-import { HEADER, listArchives, parseBalanceposText, parseZipLinks, scrapeArchives } from './ksei.js';
+import { HEADER, parseBalanceposText, parseZipLinks, scrapeArchives, updateMonths } from './ksei.js';
 
 const fixture = await fs.readFile(new URL('./fixtures/ksei-balancepos.txt', import.meta.url), 'utf8');
 
@@ -81,15 +81,19 @@ test('a refusal by KSEI fails the run only when a month is missing', async (t) =
   t.after(() => fs.rm(stateDir, { recursive: true, force: true }));
   await fs.writeFile(path.join(stateDir, '2026-11-30.json'), '{}');
 
-  const list = (status, today) => listArchives({
-    stateDir,
-    today: new Date(today),
-    loadPage: async (url) => {
-      throw new HttpError(url, status, 'no');
-    },
-  });
+  const refuse = (status) => async (url) => {
+    throw new HttpError(url, status, 'no');
+  };
+  const update = (today, options) => updateMonths({ stateDir, outDir: stateDir, today: new Date(today), ...options });
+  const listing = (date) => async () => `<a href="/Download/BalanceposEfek${date}.zip">file</a>`;
+  const isStale = /newest stored month is 2026-11-30/;
 
-  assert.deepEqual(await list(403, '2027-01-10'), []);
-  await assert.rejects(list(403, '2027-01-20'), /newest stored month is 2026-11-30/);
-  await assert.rejects(list(404, '2027-01-10'), HttpError);
+  await update('2027-01-14T05:00:00Z', { loadPage: refuse(403) });
+  await assert.rejects(update('2027-01-15', { loadPage: refuse(403) }), isStale);
+  await assert.rejects(update('2027-01-10', { loadPage: refuse(404) }), HttpError);
+
+  // The page works but has no newer month, or it lists one that KSEI refuses to give.
+  await update('2027-01-10', { loadPage: listing('20261130') });
+  await assert.rejects(update('2027-01-20', { loadPage: listing('20261130') }), isStale);
+  await update('2027-01-10', { loadPage: listing('20261231'), loadArchive: refuse(403) });
 });

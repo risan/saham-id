@@ -185,14 +185,17 @@ const readNewestMonth = async (stateDir) => {
 
 // KSEI's firewall started to refuse this scraper at the end of December 2026, also from a home connection. That is only a
 // warning while no month is missing.
-export const listArchives = async ({ loadPage = fetchText, stateDir = STATE_DIR, today = new Date() } = {}) => {
-  let problem = 'the page has no BalanceposEfek files';
+export const updateMonths = async ({ loadPage = fetchText, today = new Date(), ...options } = {}) => {
+  let problem = null;
 
   try {
     const links = parseZipLinks(await loadPage(PAGE_URL));
 
-    if (links.length > 0) {
-      return links;
+    console.log(`ksei: ${links.length} monthly files found`);
+    await scrapeArchives(links, options);
+
+    if (links.length === 0) {
+      problem = 'the page has no BalanceposEfek files';
     }
   } catch (error) {
     if (!(error instanceof HttpError) || error.status !== 403) {
@@ -202,27 +205,20 @@ export const listArchives = async ({ loadPage = fetchText, stateDir = STATE_DIR,
     problem = 'KSEI refuses this scraper (HTTP 403)';
   }
 
-  const newest = await readNewestMonth(stateDir);
-  const message = `${problem}; the newest stored month is ${newest}`;
+  const newest = await readNewestMonth(options.stateDir ?? STATE_DIR);
+  const daysOld = Math.floor((today - Date.parse(newest)) / DAY_IN_MS);
 
-  if (today - Date.parse(newest) > MAX_MISSING_DAYS * DAY_IN_MS) {
-    throw new Error(message);
+  if (daysOld > MAX_MISSING_DAYS) {
+    throw new Error(`${problem ?? 'KSEI has no newer month'}; the newest stored month is ${newest}`);
   }
 
-  console.log(`::warning::${message}, so no month is missing yet`);
-
-  return [];
-};
-
-const main = async () => {
-  const links = await listArchives();
-
-  console.log(`ksei: ${links.length} monthly files found`);
-  await scrapeArchives(links, { force: process.argv.includes('--force') });
+  if (problem) {
+    console.log(`::warning::${problem}; the newest stored month is ${newest}, so no month is missing yet`);
+  }
 };
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  main().catch((error) => {
+  updateMonths({ force: process.argv.includes('--force') }).catch((error) => {
     console.error(error.message);
     process.exit(1);
   });

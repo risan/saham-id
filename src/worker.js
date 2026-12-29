@@ -177,13 +177,15 @@ function csvResponse(rows, columns, method = 'GET') {
 }
 
 async function serveStockCsv(request, env, url, datasetName, code) {
-  const wanted = (await currentCode(env, request, code)) ?? code.toUpperCase();
+  const upper = code.toUpperCase();
+  const wanted = (await currentCode(env, request, upper)) ?? upper;
 
-  if (wanted !== code) {
+  // A lower-case code gets its file directly, because a script may not follow a redirect.
+  if (wanted !== upper) {
     return redirectTo(`/csv/${datasetName}/${wanted}.csv${url.search}`);
   }
 
-  const asset = await env.ASSETS.fetch(new URL(`/api/stocks/${code}.json`, request.url));
+  const asset = await env.ASSETS.fetch(new URL(`/api/stocks/${upper}.json`, request.url));
 
   if (asset.status === 404) {
     return withCors(new Response('Not found', { status: 404 }), request.method);

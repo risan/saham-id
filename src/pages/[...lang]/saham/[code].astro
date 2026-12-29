@@ -425,9 +425,8 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
           return allPoints;
         }
 
-        const sliced = allPoints.filter(([date]) => date >= start);
-
-        return sliced.length > 1 ? sliced : allPoints;
+        // From the last price on or before the start, as on the compare page and in the return of one year.
+        return allPoints.slice(Math.max(allPoints.findLastIndex(([date]) => date <= start), 0));
       }
 
       function updateTooltip(plot) {

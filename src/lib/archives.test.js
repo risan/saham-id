@@ -37,5 +37,9 @@ test('listArchives names the parts of a large folder and zips the files under da
     ['idx-prices-2', 2, 2],
     ['financials', 1, 1],
   ]);
-  assert.deepEqual(Object.keys(unzipSync(zipArchive(archives[0]))), ['data/idx/stocks.csv', 'data/stock-codes.csv']);
+  assert.deepEqual(archives.slice(0, 3).map((archive) => Object.keys(unzipSync(zipArchive(archive)))), [
+    ['data/idx/stocks.csv', 'data/stock-codes.csv'],
+    ['data/idx/prices/AAAA.csv'],
+    ['data/idx/prices/BBCA.csv'],
+  ]);
 });

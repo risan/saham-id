@@ -205,7 +205,7 @@ test('lower-case stock codes redirect to upper case', async () => {
     ['/saham/bbca/', '/saham/BBCA/'],
     ['/en/saham/bbca', '/en/saham/BBCA/'],
     ['/api/stocks/bbca.json', '/api/stocks/BBCA.json'],
-    ['/csv/dividends/bbca.csv?x=1', '/csv/dividends/BBCA.csv?x=1'],
+    ['/csv/dividends/oldx.csv?x=1', '/csv/dividends/NEWX.csv?x=1'],
     ['/saham/oldx/', '/saham/NEWX/'],
   ];
 
@@ -214,6 +214,8 @@ test('lower-case stock codes redirect to upper case', async () => {
 
     assert.deepEqual([response.status, response.headers.get('Location')], [301, location], path);
   }
+
+  assert.equal((await worker.fetch(new Request('http://localhost/csv/dividends/bbca.csv'), env)).status, 200);
 });
 
 test('current stock codes do not redirect to themselves', async () => {
