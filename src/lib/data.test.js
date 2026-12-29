@@ -57,6 +57,8 @@ test('renamed shares retain old datasets in one canonical record and redirect ev
   ]);
   assert.equal(stocks[0].dividends[0].amount, 2);
   assert.deepEqual(stocks[0].history.map((row) => row.open), [null, null, 15]);
+  // Only an old annual report, so EPS is that year's profit per share of today.
+  assert.deepEqual([stocks[0].eps_ttm, stocks[0].eps_currency], [0.001, 'IDR']);
   assert.equal(stocks[0].history[0].adj_close, 8);
   assert.equal(stocks[0].financials[0].net_profit, 100);
   // Filed in thousands: 10 per share of the 10 shares of that time.

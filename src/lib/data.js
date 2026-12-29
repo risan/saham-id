@@ -274,6 +274,7 @@ function buildStock(row, codes = [row.code]) {
     pb_ratio: ratios.pb_ratio,
     roe: ratios.roe,
     eps_ttm: ratios.eps_ttm,
+    eps_currency: ratios.eps_ttm === null ? null : ratios.currency,
     ratios,
     history: history.map(({ listed_shares: _shares, change: _change, ...point }) => point),
     dividends,
@@ -376,7 +377,7 @@ export function indexSummary(index) {
 export const CSV_COLUMNS = [
   'code', 'name', 'sector', 'sub_sector', 'board', 'status', 'last_date',
   'close', 'adj_close', 'change', 'volume', 'value', 'market_value',
-  'return_1y', 'pe_ratio', 'pb_ratio', 'roe', 'eps_ttm',
+  'return_1y', 'pe_ratio', 'pb_ratio', 'roe', 'eps_ttm', 'eps_currency',
 ];
 
 const csvCell = (value) => {

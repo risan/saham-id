@@ -22,6 +22,18 @@ export function formatNumber(value, locale, digits = 0) {
   return new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(value);
 }
 
+// A dollar per share is often a small fraction, so EPS in another currency than rupiah has its code and four
+// significant digits.
+export function formatEps(value, currency, locale) {
+  if (value === null || value === undefined || !currency || currency === 'IDR') {
+    return formatNumber(value, locale, 2);
+  }
+
+  const figure = new Intl.NumberFormat(intlLocale(locale), { maximumSignificantDigits: 4 }).format(value);
+
+  return `${currency} ${figure}`;
+}
+
 export function formatCompact(value, locale) {
   if (value === null || value === undefined || Number.isNaN(value)) {
     return '-';

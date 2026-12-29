@@ -2,7 +2,7 @@
 import Base from '../../../layouts/Base.astro';
 import HistoryTable from '../../../components/HistoryTable.astro';
 import { allStocks } from '../../../lib/data.js';
-import { formatCompact, formatDate, formatNumber, formatPercent } from '../../../lib/format.js';
+import { formatCompact, formatDate, formatEps, formatNumber, formatPercent } from '../../../lib/format.js';
 import { localePaths, localizeHref } from '../../../lib/i18n.js';
 import { icon } from '../../../lib/icons.js';
 import * as m from '../../../paraglide/messages.js';
@@ -31,7 +31,7 @@ const figures = [
   [m.label_pe_ratio(), formatNumber(stock.pe_ratio, locale, 2)],
   [m.label_pb_ratio(), formatNumber(stock.pb_ratio, locale, 2)],
   [m.label_roe(), formatPercent(stock.roe, locale)],
-  [m.label_eps_ttm(), formatNumber(stock.eps_ttm, locale, 2)],
+  [m.label_eps_ttm(), formatEps(stock.eps_ttm, stock.eps_currency, locale)],
   [m.label_last_date(), formatDate(stock.last_date, locale)],
 ];
 
@@ -116,7 +116,7 @@ const financialRows = [...stock.financials]
     { text: formatCompact(row.total_assets, locale), sortValue: row.total_assets },
     { text: formatCompact(row.total_liabilities, locale), sortValue: row.total_liabilities },
     { text: formatCompact(row.total_equity, locale), sortValue: row.total_equity },
-    { text: formatNumber(row.eps, locale, 2), sortValue: row.eps },
+    { text: formatEps(row.eps, row.currency, locale), sortValue: row.eps },
     {
       text: row.source_url ? (row.published ? formatDate(row.published, locale) : 'ZIP/PDF') : '-',
       href: row.source_url,
