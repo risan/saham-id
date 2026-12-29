@@ -70,6 +70,8 @@ The live site serves these routes at `saham.risanb.com`:
 
 **Conventions:** returns and ratios are decimals (`0.05` = 5%), dates are ISO `YYYY-MM-DD`, missing values are `null` or `[]`, and keys use `snake_case`.
 
+`eps_ttm` is the net profit of the last four quarters divided by the listed shares, in the currency of the financial reports (USD for some companies). `pe_ratio` is the market value divided by that profit; it is `null` for a loss or for reports in another currency than IDR. Stock codes in addresses are upper case, and a lower-case code redirects with a `301`.
+
 Routes under `/api/`, `/csv/`, and `/stock-codes.json` support `GET`, `HEAD`, and `OPTIONS`. All responses, including errors, include `Access-Control-Allow-Origin: *`. Preflights declare the supported methods and requested headers. `HEAD` responses have no body.
 
 ## Run Locally
