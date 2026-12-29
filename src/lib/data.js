@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { dedupeDividends, mergeAndAdjustHistory, oneYearReturn } from './history.js';
 import { computeRatios } from './ratios.js';
@@ -296,10 +296,6 @@ export function latestDataDate() {
 
 export function oldCodes() {
   return readTable(CODES_FILE).filter((row) => row.code);
-}
-
-export function priceFileCount() {
-  return existsSync(PRICES_DIR) ? readdirSync(PRICES_DIR).length : 0;
 }
 
 export function readIndexHistory(id) {
