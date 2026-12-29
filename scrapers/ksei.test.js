@@ -96,22 +96,36 @@ test('a refusal by KSEI fails the run only when a month is missing', async (t) =
   await update('2027-01-10', { loadPage: listing('20261130') });
   await assert.rejects(update('2027-01-20', { loadPage: listing('20261130') }), isStale);
   await update('2027-01-10', { loadPage: listing('20261231'), loadArchive: refuse(403) });
+
+  // January was imported by hand, but December was forgotten.
+  await fs.writeFile(path.join(stateDir, '2027-01-29.json'), '{}');
+  await assert.rejects(update('2027-02-05', { loadPage: refuse(403) }), isStale);
+  await fs.writeFile(path.join(stateDir, '2026-12-31.json'), '{}');
+  await update('2027-02-05', { loadPage: refuse(403) });
 });
 
-test('a downloaded file is stored, and one without the date in its name is refused', async (t) => {
+test('a downloaded file is stored under the date of its rows, and is complete only when every company is written', async (t) => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ksei-import-'));
 
   t.after(() => fs.rm(root, { recursive: true, force: true }));
 
   const options = { outDir: path.join(root, 'data'), stateDir: path.join(root, 'state') };
-  // A browser adds "(1)" to the second download of a file.
-  const file = path.join(root, 'BalanceposEfek20261130 (1).zip');
-  const renamed = path.join(root, 'november.zip');
+  const file = path.join(root, 'BalanceposEfek20261231 (1).zip');
+  const marker = path.join(options.stateDir, '2026-11-30.json');
+  const equityRow = fixture.split(/\r?\n/).find((line) => line.includes('|BBCA|'));
+  const write = (text) => fs.writeFile(file, zipSync({ 'holdings.txt': strToU8(text) }));
 
-  await fs.writeFile(file, zipSync({ 'holdings.txt': strToU8(fixture) }));
-  await assert.rejects(importFiles([file, renamed], options), /november\.zip must keep the name/);
-  await assert.rejects(fs.access(options.outDir));
+  await write(fixture);
   await importFiles([file], options);
   assert.match(await fs.readFile(path.join(options.outDir, 'BBCA.csv'), 'utf8'), /2026-11-30/);
-  await fs.access(path.join(options.stateDir, '2026-11-30.json'));
+  assert.deepEqual(await fs.readdir(options.stateDir), ['2026-11-30.json']);
+
+  await write(`${fixture}\n${equityRow.replace(/^[^|]+/, '31-DEC-2026')}\n`);
+  await assert.rejects(importFiles([file], options), /more than one date/);
+  await fs.access(marker);
+
+  await write(`${fixture}\n${equityRow.replace('|BBCA|', '|ZZZZ|')}\n`);
+  await fs.mkdir(path.join(options.outDir, 'ZZZZ.csv'));
+  await assert.rejects(importFiles([file], options));
+  await assert.rejects(fs.access(marker));
 });

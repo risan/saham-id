@@ -72,7 +72,7 @@ export const parseZipLinks = (html) => {
 };
 
 const urlDate = (url) => {
-  const match = /BalanceposEfek(\d{4})(\d{2})(\d{2})/.exec(url);
+  const match = /BalanceposEfek(\d{4})(\d{2})(\d{2})\.zip/.exec(url);
 
   return match ? `${match[1]}-${match[2]}-${match[3]}` : null;
 };
@@ -144,8 +144,28 @@ const storeRows = async (rowsByCode, outDir = OUT_DIR) => {
   }
 };
 
+const parseArchive = (bytes, source) => {
+  const files = unzipText(bytes);
+  const txt = files.find((file) => /\.txt$/i.test(file.name)) ?? files[0];
+
+  if (!txt) {
+    throw new Error(`No text file inside ${source}`);
+  }
+
+  return parseBalanceposText(txt.text);
+};
+
 // A month is complete only after every company's file has been written. A single company's
 // date cannot prove completion because a previous run may have stopped halfway through.
+const storeMonth = async ({ date, rowsByCode, outDir, stateDir }) => {
+  const marker = path.join(stateDir, `${date}.json`);
+
+  await fs.rm(marker, { force: true });
+  await storeRows(rowsByCode, outDir);
+  await writeFileAtomic(marker, `${JSON.stringify({ date, companies: rowsByCode.size })}\n`);
+  console.log(`ksei: ${date} -> ${rowsByCode.size} equity codes`);
+};
+
 export const scrapeArchives = async (links, { force = false, outDir = OUT_DIR, stateDir = STATE_DIR, loadArchive = fetchBuffer } = {}) => {
   for (const url of links) {
     const date = urlDate(url);
@@ -162,25 +182,19 @@ export const scrapeArchives = async (links, { force = false, outDir = OUT_DIR, s
       }
     }
 
-    const files = unzipText(await loadArchive(url));
-    const txt = files.find((file) => /\.txt$/i.test(file.name)) ?? files[0];
-
-    if (!txt) {
-      throw new Error(`No text file inside ${url}`);
-    }
-
-    const rowsByCode = parseBalanceposText(txt.text);
-
-    await storeRows(rowsByCode, outDir);
-    await writeFileAtomic(marker, `${JSON.stringify({ date, companies: rowsByCode.size })}\n`);
-    console.log(`ksei: ${date} -> ${rowsByCode.size} equity codes`);
+    await storeMonth({ date, rowsByCode: parseArchive(await loadArchive(url), url), outDir, stateDir });
   }
 };
 
+const monthNumber = (date) => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7));
+
+// The newest month without a missing one before it, so that a month nobody imported counts as missing.
 const readNewestMonth = async (stateDir) => {
   const markers = (await fs.readdir(stateDir)).filter((name) => /^\d{4}-\d{2}-\d{2}\.json$/.test(name)).sort();
 
-  return markers.at(-1)?.slice(0, 10) ?? '1970-01-01';
+  const newest = markers.find((marker, index) => index === markers.length - 1 || monthNumber(markers[index + 1]) > monthNumber(marker) + 1);
+
+  return newest?.slice(0, 10) ?? '1970-01-01';
 };
 
 // KSEI's firewall started to refuse this scraper at the end of December 2026, also from a home connection. That is only a
@@ -217,15 +231,19 @@ export const updateMonths = async ({ loadPage = fetchText, today = new Date(), .
   }
 };
 
-// Files that a person downloaded in a browser, for the months that KSEI refuses to give to this scraper.
-export const importFiles = async (files, options = {}) => {
-  const misnamed = files.find((file) => urlDate(path.basename(file)) === null);
+// Files that a person downloaded in a browser, for the months that KSEI refuses to give to this scraper. The month comes
+// from the rows, because the name of a file can be changed.
+export const importFiles = async (files, { outDir = OUT_DIR, stateDir = STATE_DIR } = {}) => {
+  for (const file of files) {
+    const rowsByCode = parseArchive(await fs.readFile(file), file);
+    const dates = new Set([...rowsByCode.values()].flat().map(([date]) => date));
 
-  if (misnamed) {
-    throw new Error(`${misnamed} must keep the name that KSEI gave it, such as BalanceposEfek20261130.zip`);
+    if (dates.size !== 1) {
+      throw new Error(`${file} has rows of more than one date: ${[...dates].join(', ')}`);
+    }
+
+    await storeMonth({ date: [...dates][0], rowsByCode, outDir, stateDir });
   }
-
-  await scrapeArchives(files, { ...options, force: true, loadArchive: (file) => fs.readFile(file) });
 };
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
