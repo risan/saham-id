@@ -150,6 +150,16 @@ test('parseReport rescales EPS emitted with scale="0" in scaled millions/billion
   assert.equal(bbri.eps, '271');
 });
 
+test('parseReport keeps a tiny dollar EPS as filed', () => {
+  const report = parseReport([{ name: 'a.html', text: `
+    <ix:nonNumeric name="idx-dei:DescriptionOfPresentationCurrency">Dollar Amerika / USD</ix:nonNumeric>
+    <ix:nonFraction name="idx-cor:Assets" contextRef="CurrentYearInstant" unitRef="USD" scale="6">7,281</ix:nonFraction>
+    <ix:nonFraction name="idx-cor:BasicEarningsLossPerShare" contextRef="CurrentYearDuration" unitRef="USDPerShares" scale="0" sign="-">0.00048</ix:nonFraction>
+  ` }]);
+
+  assert.equal(report.eps, '-0.0005');
+});
+
 test('shouldSkipZip skips rows with the same year, period, published date, and stored assets', () => {
   const stored = [
     ['2025-12-31', 'FY', 'IDR', '100', '50', '500', '200', '300', '10', '2026-01-27', 'https://example.test/a.zip'],

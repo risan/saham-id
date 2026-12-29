@@ -87,8 +87,9 @@ const findFactMatch = (html, concept, contextPrefix) => {
 
 // Values are printed scaled (scale="6" means millions), so they are multiplied back to full units.
 // Some issuers emit EPS with scale="0" while dividing it by the statement's unit scale (e.g. 0.000271 in
-// millions = 271, or 0.00000017983 in billions = 179.83); rescale when statementScale >= 6.
-const readFact = (html, concept, contextPrefix, statementScale = 0) => {
+// millions = 271, or 0.00000017983 in billions = 179.83); rescale when statementScale >= 6. Only rupiah: a few
+// thousandths of a dollar per share are a normal figure.
+const readFact = (html, concept, contextPrefix, statementScale) => {
   const fact = findFactMatch(html, concept, contextPrefix);
 
   if (!fact) {
@@ -128,7 +129,7 @@ export const parseReport = (files) => {
     ?? html.match(/<idx-dei(?:-[^:>]+)?:DescriptionOfPresentationCurrency\b[^>]*>([^<]*)/)?.[1];
   const currency = currencyText?.trim().match(/(?:^|\/\s*)([A-Z]{3})$/)?.[1] ?? '';
   const firstOf = (concepts, contextPrefix) => currency
-    ? concepts.map((concept) => readFact(html, concept, contextPrefix, statementScale)).find((value) => value !== '') ?? ''
+    ? concepts.map((concept) => readFact(html, concept, contextPrefix, currency === 'IDR' ? statementScale : 0)).find((value) => value !== '') ?? ''
     : '';
 
   return {
