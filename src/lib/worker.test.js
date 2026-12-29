@@ -264,3 +264,17 @@ test('an error of the live Worker is reported, and still thrown', async (t) => {
   assert.deepEqual(requests[0].body.items[0].sample.tags, { handler: 'fetch', request: 'GET /saham/BBCA/' });
   assert.doesNotMatch(JSON.stringify(requests), /Budi/);
 });
+
+test('a visitor from abroad gets the English home page, and the preview of a shared link the Indonesian one', async () => {
+  const visit = async (userAgent) => {
+    const request = new Request('https://saham.example/', { headers: { 'User-Agent': userAgent } });
+
+    Object.defineProperty(request, 'cf', { value: { country: 'US' } });
+
+    return (await worker.fetch(request, env)).headers.get('Location');
+  };
+
+  assert.equal(await visit('Mozilla/5.0 (X11; Linux x86_64) Firefox/140.0'), '/en/');
+  assert.equal(await visit('WhatsApp/2.23.20.0 A'), null);
+  assert.equal(await visit('facebookexternalhit/1.1'), null);
+});
