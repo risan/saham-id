@@ -408,6 +408,8 @@ const pageData = {
         plot.destroy();
       }
 
+      const axisFormatter = new Intl.NumberFormat(config.locale);
+
       plot = new uPlot({
         width: Math.max(chartEl.clientWidth, 260),
         height: 340,
@@ -417,7 +419,7 @@ const pageData = {
         tzDate: utcDate,
         axes: [
           { stroke: axisInk, grid: { stroke: gridRule, width: 1 }, values: dateTicks(config.locale) },
-          { stroke: axisInk, grid: { stroke: gridRule, width: 1 }, size: 56 },
+          { stroke: axisInk, grid: { stroke: gridRule, width: 1 }, size: 56, values: (_, ticks) => ticks.map((tick) => axisFormatter.format(tick)) },
         ],
         series: [
           {},

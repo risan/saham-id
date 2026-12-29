@@ -396,6 +396,7 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
         timeZone: 'UTC',
       });
       const volumeFormatter = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
+      const priceAxisFormatter = new Intl.NumberFormat(locale);
       const volumeAxisFormatter = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
       const adjustedPriceFormatter = new Intl.NumberFormat(locale, {
         maximumFractionDigits: 2,
@@ -531,7 +532,7 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
           hooks: { setCursor: [updateTooltip] },
           axes: [
             { stroke: palette.ink, grid: { stroke: palette.rule, width: 1 }, values: dateTicks(tooltipEl.dataset.locale) },
-            { stroke: palette.ink, grid: { stroke: palette.rule, width: 1 }, size: 68 },
+            { stroke: palette.ink, grid: { stroke: palette.rule, width: 1 }, size: 68, values: (_, ticks) => ticks.map((tick) => priceAxisFormatter.format(tick)) },
           ],
           series: [
             {},
