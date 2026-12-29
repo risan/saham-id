@@ -117,7 +117,7 @@ export function readYahooHistory(code) {
 }
 
 export function readDividends(code) {
-  return dedupeDividends(readTable(path.join(DIVIDENDS_DIR, `${code}.csv`)));
+  return readTable(path.join(DIVIDENDS_DIR, `${code}.csv`));
 }
 
 export function readSplits(code) {
@@ -231,8 +231,8 @@ export function fixEpsUnit(report, listedShares) {
 function buildStock(row, codes = [row.code]) {
   const idxRows = readMerged(codes, readIdxHistory);
   const yahooRows = readMerged(codes, readYahooHistory);
-  const dividends = dedupeDividends([...codes].reverse().flatMap(readDividends));
   const splits = readMerged(codes, readSplits);
+  const dividends = dedupeDividends([...codes].reverse().flatMap(readDividends), splits);
   const shareholders = readMerged(codes, readShareholders, (holder) => `${holder.date}:${holder.holder}`);
   const investorTypes = readMerged(codes, readInvestorTypes);
   const history = mergeAndAdjustHistory({ idxRows, yahooRows, splits, dividends });

@@ -21,12 +21,17 @@ const normalizeSplits = (splits) => (splits ?? [])
 const SAME_DIVIDEND_DAYS = 7;
 const SAME_DIVIDEND_AMOUNT = 0.05;
 
-const isSameDividend = (a, b) => a.currency === b.currency
+// Yahoo states a dividend per share of today, IDX per share of the day it was paid.
+const amountAsPaid = (div, splits) => (
+  div.source === 'yahoo' ? div.amount * splitFactorAfter(splits, div.ex_date) : div.amount
+);
+
+const isSameDividend = (a, b, splits) => a.currency === b.currency
   && Math.abs(Date.parse(a.ex_date) - Date.parse(b.ex_date)) <= SAME_DIVIDEND_DAYS * 86_400_000
-  && Math.abs(a.amount / b.amount - 1) <= SAME_DIVIDEND_AMOUNT;
+  && Math.abs(amountAsPaid(a, splits) / amountAsPaid(b, splits) - 1) <= SAME_DIVIDEND_AMOUNT;
 
 // Deduplicate dividends, preferring official IDX entries over Yahoo when both list a payment.
-export function dedupeDividends(dividends) {
+export function dedupeDividends(dividends, splits = []) {
   const byDate = new Map();
 
   for (const div of dividends ?? []) {
@@ -48,7 +53,7 @@ export function dedupeDividends(dividends) {
   const official = [...byDate.values()].filter((div) => div.source === 'idx');
 
   return [...byDate.values()]
-    .filter((div) => div.source === 'idx' || !official.some((other) => isSameDividend(div, other)))
+    .filter((div) => div.source === 'idx' || !official.some((other) => isSameDividend(div, other, splits)))
     .sort((a, b) => a.ex_date.localeCompare(b.ex_date));
 }
 
@@ -104,9 +109,7 @@ function applyBackwardAdjustments(rows, splits, dividends) {
     if (baseClose && baseClose > 0) {
       for (const div of idrDividends) {
         if (div.ex_date > prevDate && div.ex_date <= currDate) {
-          const rawDiv = div.source === 'yahoo'
-            ? div.amount * splitFactorAfter(splits, div.ex_date)
-            : div.amount;
+          const rawDiv = amountAsPaid(div, splits);
 
           if (rawDiv > 0 && rawDiv < baseClose) {
             factor *= (baseClose - rawDiv) / baseClose;
@@ -119,7 +122,7 @@ function applyBackwardAdjustments(rows, splits, dividends) {
 
 export function mergeAndAdjustHistory({ idxRows = [], yahooRows = [], splits = [], dividends = [] }) {
   const cleanSplits = normalizeSplits(splits);
-  const cleanDivs = dedupeDividends(dividends);
+  const cleanDivs = dedupeDividends(dividends, cleanSplits);
 
   const sortedIdx = [...idxRows]
     .filter((row) => row.date)
