@@ -1,3 +1,5 @@
+import { subtractCalendarMonths } from './sparkline.js';
+
 const round = (value, digits = 4) => Number(value.toFixed(digits));
 
 const scalePrice = (value, factor) => (value === null || value === undefined ? null : round(value * factor, 4));
@@ -207,11 +209,7 @@ export function oneYearReturn(history) {
     return null;
   }
 
-  const target = new Date(`${last.date}T00:00:00Z`);
-
-  target.setUTCFullYear(target.getUTCFullYear() - 1);
-
-  const targetDate = target.toISOString().slice(0, 10);
+  const targetDate = subtractCalendarMonths(last.date, 12);
   const firstDate = history[0]?.date;
 
   if (!firstDate || firstDate > targetDate) {
