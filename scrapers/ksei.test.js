@@ -4,7 +4,8 @@ import test from 'node:test';
 import os from 'node:os';
 import path from 'node:path';
 import { zipSync, strToU8 } from 'fflate';
-import { HEADER, parseBalanceposText, parseZipLinks, scrapeArchives } from './ksei.js';
+import { HttpError } from './lib.js';
+import { HEADER, listArchives, parseBalanceposText, parseZipLinks, scrapeArchives } from './ksei.js';
 
 const fixture = await fs.readFile(new URL('./fixtures/ksei-balancepos.txt', import.meta.url), 'utf8');
 
@@ -72,4 +73,23 @@ test('an interrupted monthly import retries all companies before marking the arc
   assert.match(await fs.readFile(blockedFile, 'utf8'), /2026-11-30/);
   await scrapeArchives(links, options);
   assert.equal(requests, 2);
+});
+
+test('a refusal by KSEI fails the run only when a month is missing', async (t) => {
+  const stateDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ksei-refused-'));
+
+  t.after(() => fs.rm(stateDir, { recursive: true, force: true }));
+  await fs.writeFile(path.join(stateDir, '2026-11-30.json'), '{}');
+
+  const list = (status, today) => listArchives({
+    stateDir,
+    today: new Date(today),
+    loadPage: async (url) => {
+      throw new HttpError(url, status, 'no');
+    },
+  });
+
+  assert.deepEqual(await list(403, '2027-01-10'), []);
+  await assert.rejects(list(403, '2027-01-20'), /newest stored month is 2026-11-30/);
+  await assert.rejects(list(404, '2027-01-10'), HttpError);
 });

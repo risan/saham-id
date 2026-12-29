@@ -19,6 +19,9 @@ const STATE_DIR = path.join(ROOT, '.scrape-state', 'ksei');
 const USER_AGENT = 'Mozilla/5.0 (X11; Linux x86_64) saham-id-scraper';
 const SOURCE = 'KSEI';
 const DELAY_MS = 500;
+// A month's file appears in the first days of the next month.
+const MAX_MISSING_DAYS = 45;
+const DAY_IN_MS = 24 * 60 * 60 * 1000;
 
 export const HEADER = [
   'date',
@@ -115,7 +118,7 @@ export const parseBalanceposText = (text) => {
   return rowsByCode;
 };
 
-const fetchText = (url) => withRetries(async () => {
+const fetchWithRetries = (url, read) => withRetries(async () => {
   try {
     const response = await fetch(url, { headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(60000) });
 
@@ -123,25 +126,14 @@ const fetchText = (url) => withRetries(async () => {
       throw new HttpError(url, response.status, response.statusText);
     }
 
-    return await response.text();
+    return await read(response);
   } finally {
     await sleep(DELAY_MS);
   }
 });
 
-const fetchBuffer = (url) => withRetries(async () => {
-  try {
-    const response = await fetch(url, { headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(60000) });
-
-    if (!response.ok) {
-      throw new HttpError(url, response.status, response.statusText);
-    }
-
-    return Buffer.from(await response.arrayBuffer());
-  } finally {
-    await sleep(DELAY_MS);
-  }
-});
+const fetchText = (url) => fetchWithRetries(url, (response) => response.text());
+const fetchBuffer = (url) => fetchWithRetries(url, async (response) => Buffer.from(await response.arrayBuffer()));
 
 const storeRows = async (rowsByCode, outDir = OUT_DIR) => {
   for (const [code, newRows] of rowsByCode) {
@@ -185,13 +177,45 @@ export const scrapeArchives = async (links, { force = false, outDir = OUT_DIR, s
   }
 };
 
-const main = async () => {
-  const html = await fetchText(PAGE_URL);
-  const links = parseZipLinks(html);
+const readNewestMonth = async (stateDir) => {
+  const markers = (await fs.readdir(stateDir)).filter((name) => /^\d{4}-\d{2}-\d{2}\.json$/.test(name)).sort();
 
-  if (links.length === 0) {
-    throw new Error('No BalanceposEfek zip links found on KSEI page');
+  return markers.at(-1)?.slice(0, 10) ?? '1970-01-01';
+};
+
+// KSEI's firewall started to refuse this scraper at the end of December 2026, also from a home connection. That is only a
+// warning while no month is missing.
+export const listArchives = async ({ loadPage = fetchText, stateDir = STATE_DIR, today = new Date() } = {}) => {
+  let problem = 'the page has no BalanceposEfek files';
+
+  try {
+    const links = parseZipLinks(await loadPage(PAGE_URL));
+
+    if (links.length > 0) {
+      return links;
+    }
+  } catch (error) {
+    if (!(error instanceof HttpError) || error.status !== 403) {
+      throw error;
+    }
+
+    problem = 'KSEI refuses this scraper (HTTP 403)';
   }
+
+  const newest = await readNewestMonth(stateDir);
+  const message = `${problem}; the newest stored month is ${newest}`;
+
+  if (today - Date.parse(newest) > MAX_MISSING_DAYS * DAY_IN_MS) {
+    throw new Error(message);
+  }
+
+  console.log(`::warning::${message}, so no month is missing yet`);
+
+  return [];
+};
+
+const main = async () => {
+  const links = await listArchives();
 
   console.log(`ksei: ${links.length} monthly files found`);
   await scrapeArchives(links, { force: process.argv.includes('--force') });
