@@ -69,14 +69,42 @@ function splitFactorAfter(splits, isoDate) {
   return factor;
 }
 
+// How far the date and the ratio of a stored split can be from what the exchange did.
+const SAME_SPLIT_DAYS = 7;
+const SAME_SPLIT_RATIO = 0.05;
+
+// The exchange sets a new reference price (`previous`) on the first day without a right, split, or bonus share. The
+// factor for older prices is that price over the last close, or the exact ratio of the split that explains it.
+function exchangeAdjustment(previousRow, row, splits) {
+  const ratio = row.previous > 0 && previousRow.close > 0 ? row.previous / previousRow.close : 1;
+
+  if (ratio === 1) {
+    return { factor: 1, split: null };
+  }
+
+  const split = splits.find((candidate) => (
+    Math.abs(Date.parse(candidate.date) - Date.parse(row.date)) <= SAME_SPLIT_DAYS * 86_400_000
+    && Math.abs((ratio * candidate.numerator) / candidate.denominator - 1) <= SAME_SPLIT_RATIO
+  ));
+
+  if (split) {
+    return { factor: split.denominator / split.numerator, split };
+  }
+
+  // A right or a bonus share can only lower the price. MFIN has one higher reference price, without any such event.
+  return { factor: Math.min(ratio, 1), split: null };
+}
+
 // Compute backward-adjusted close for an IDX-ordered segment (oldest first).
-// Only splits and IDR cash dividends between consecutive trading days modify the factor.
+// Splits, rights issues, and IDR cash dividends between consecutive trading days modify the factor.
 function applyBackwardAdjustments(rows, splits, dividends) {
   if (rows.length === 0) {
     return;
   }
 
   const idrDividends = dividends.filter((div) => div.currency === 'IDR');
+  const adjustments = rows.map((row, index) => (index === 0 ? null : exchangeAdjustment(rows[index - 1], row, splits)));
+  const appliedSplits = new Set(adjustments.map((adjustment) => adjustment?.split));
   let factor = 1;
   let lastValidClose = null;
 
@@ -98,8 +126,10 @@ function applyBackwardAdjustments(rows, splits, dividends) {
     const prevDate = prev.date;
     const currDate = current.date;
 
+    factor *= adjustments[i].factor;
+
     for (const split of splits) {
-      if (split.date > prevDate && split.date <= currDate) {
+      if (split.date > prevDate && split.date <= currDate && !appliedSplits.has(split) && adjustments[i].factor === 1) {
         factor *= split.denominator / split.numerator;
       }
     }
@@ -134,6 +164,7 @@ export function mergeAndAdjustHistory({ idxRows = [], yahooRows = [], splits = [
       low: row.low ?? null,
       close: row.close ?? null,
       adj_close: null,
+      previous: row.previous ?? null,
       change: row.change ?? null,
       volume: row.volume ?? null,
       value: row.value ?? null,

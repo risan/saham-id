@@ -184,3 +184,28 @@ test('dedupeDividends matches payments seven days apart, and not eight', () => {
   assert.equal(count('2026-07-08'), 1);
   assert.equal(count('2026-07-09'), 2);
 });
+
+const adjustedCloses = (rows, splits = []) => mergeAndAdjustHistory({
+  idxRows: rows.map(([date, close, previous]) => ({ date, close, previous })),
+  splits,
+}).map((row) => row.adj_close);
+
+test('a rights issue lowers the older prices by the reference price of the exchange', () => {
+  // PACK: one new share for a much lower price. The exchange opened the day at 248 instead of 3280.
+  assert.deepEqual(
+    adjustedCloses([['2026-01-08', 2990, 2720], ['2026-01-09', 3280, 2990], ['2026-01-12', 272, 248]]),
+    [226.0732, 248, 272],
+  );
+});
+
+test('a stored split counts once, with its exact ratio, also when its date is some days off', () => {
+  const rows = [['2022-01-28', 1375, 1375], ['2022-01-31', 915, 915], ['2022-02-02', 920, 915]];
+
+  for (const date of ['2022-01-31', '2022-02-02']) {
+    assert.deepEqual(adjustedCloses(rows, [{ date, numerator: 3, denominator: 2 }]), [916.6667, 915, 920]);
+  }
+});
+
+test('a higher reference price without a split does not change the older prices', () => {
+  assert.deepEqual(adjustedCloses([['2024-12-27', 3350, 3350], ['2024-12-30', 4640, 4640]]), [3350, 4640]);
+});
