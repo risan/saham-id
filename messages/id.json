@@ -152,6 +152,7 @@
   "compare_max_notice": "Maksimal {max} seri dalam satu perbandingan.",
   "compare_empty": "Pilih minimal satu saham atau indeks untuk ditampilkan.",
   "compare_loading": "Memuat data...",
+  "compare_load_failed": "Data gagal dimuat. Muat ulang halaman.",
   "compare_chart_title": "Kinerja (disetarakan ke 100)",
   "compare_chart_caption": "Saham memakai harga yang disesuaikan dividen dan split. Indeks memakai level penutupan resmi BEI.",
   "compare_table_title": "Ringkasan",

@@ -152,6 +152,7 @@
   "compare_max_notice": "You can compare up to {max} items at a time.",
   "compare_empty": "Select at least one stock or index to plot.",
   "compare_loading": "Loading series...",
+  "compare_load_failed": "The data failed to load. Reload the page.",
   "compare_chart_title": "Performance (rebased to 100)",
   "compare_chart_caption": "Stocks use split- and dividend-adjusted closes. Indices use official IDX closing levels.",
   "compare_table_title": "Summary",
