@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { zipSync, strToU8 } from 'fflate';
 import { HttpError } from './lib.js';
-import { HEADER, parseBalanceposText, parseZipLinks, scrapeArchives, updateMonths } from './ksei.js';
+import { HEADER, importFiles, parseBalanceposText, parseZipLinks, scrapeArchives, updateMonths } from './ksei.js';
 
 const fixture = await fs.readFile(new URL('./fixtures/ksei-balancepos.txt', import.meta.url), 'utf8');
 
@@ -96,4 +96,22 @@ test('a refusal by KSEI fails the run only when a month is missing', async (t) =
   await update('2027-01-10', { loadPage: listing('20261130') });
   await assert.rejects(update('2027-01-20', { loadPage: listing('20261130') }), isStale);
   await update('2027-01-10', { loadPage: listing('20261231'), loadArchive: refuse(403) });
+});
+
+test('a downloaded file is stored, and one without the date in its name is refused', async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ksei-import-'));
+
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+
+  const options = { outDir: path.join(root, 'data'), stateDir: path.join(root, 'state') };
+  // A browser adds "(1)" to the second download of a file.
+  const file = path.join(root, 'BalanceposEfek20261130 (1).zip');
+  const renamed = path.join(root, 'november.zip');
+
+  await fs.writeFile(file, zipSync({ 'holdings.txt': strToU8(fixture) }));
+  await assert.rejects(importFiles([file, renamed], options), /november\.zip must keep the name/);
+  await assert.rejects(fs.access(options.outDir));
+  await importFiles([file], options);
+  assert.match(await fs.readFile(path.join(options.outDir, 'BBCA.csv'), 'utf8'), /2026-11-30/);
+  await fs.access(path.join(options.stateDir, '2026-11-30.json'));
 });

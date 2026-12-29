@@ -72,7 +72,7 @@ export const parseZipLinks = (html) => {
 };
 
 const urlDate = (url) => {
-  const match = /BalanceposEfek(\d{4})(\d{2})(\d{2})\.zip/.exec(url);
+  const match = /BalanceposEfek(\d{4})(\d{2})(\d{2})/.exec(url);
 
   return match ? `${match[1]}-${match[2]}-${match[3]}` : null;
 };
@@ -217,8 +217,22 @@ export const updateMonths = async ({ loadPage = fetchText, today = new Date(), .
   }
 };
 
+// Files that a person downloaded in a browser, for the months that KSEI refuses to give to this scraper.
+export const importFiles = async (files, options = {}) => {
+  const misnamed = files.find((file) => urlDate(path.basename(file)) === null);
+
+  if (misnamed) {
+    throw new Error(`${misnamed} must keep the name that KSEI gave it, such as BalanceposEfek20261130.zip`);
+  }
+
+  await scrapeArchives(files, { ...options, force: true, loadArchive: (file) => fs.readFile(file) });
+};
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  updateMonths({ force: process.argv.includes('--force') }).catch((error) => {
+  const files = process.argv.slice(2).filter((argument) => !argument.startsWith('--'));
+  const run = files.length > 0 ? importFiles(files) : updateMonths({ force: process.argv.includes('--force') });
+
+  run.catch((error) => {
     console.error(error.message);
     process.exit(1);
   });

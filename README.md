@@ -112,6 +112,12 @@ npm run scrape:shareholders  # IDX company-profile ownership rows and cash divid
 npm run scrape:ksei          # KSEI monthly ownership by investor type
 ```
 
+KSEI refuses the scraper since the end of December 2026. Download the month's `BalanceposEfek<date>.zip` from [its page](https://web.ksei.co.id/archive_download/holding_composition) in a browser, import it, and commit `data` and `.scrape-state`:
+
+```bash
+npm run scrape:ksei -- ~/Downloads/BalanceposEfek20261231.zip
+```
+
 ### Renamed stock codes
 
 When IDX confirms a code change, update the old row's `current_code` in `data/stock-codes.csv` to the new code and retain the historical data files. This registry update is manual: the scraper adds newly observed codes but does not infer company identity from names. The build resolves chained aliases, combines old and current datasets into the current stock record, prefers current-code rows on overlapping dates, and removes alias rows from the explorer. Old page, JSON, and CSV URLs redirect to the canonical code. Invalid alias cycles fail the build.
