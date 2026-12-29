@@ -149,7 +149,7 @@ const websiteHref = stock.website
 const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/Berita-Investor/2026/20261027-9m26-corporate-presentation.pdf#page=32';
 ---
 
-<Base crumb={stock.code} title={m.stock_title({ code: stock.code, name: stock.name })} description={m.stock_description({ code: stock.code, name: stock.name })} section="stocks">
+<Base crumb={stock.code} title={m.stock_title({ code: stock.code, name: stock.name })} description={delisted ? undefined : m.stock_description({ code: stock.code, name: stock.name })} section="stocks">
   <div class="stock-head">
     <div>
       <h1 class="page-title"><span class="mono">{stock.code}</span> <span class="muted">{stock.name}</span></h1>
