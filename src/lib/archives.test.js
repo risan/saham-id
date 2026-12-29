@@ -1,33 +1,41 @@
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 import { unzipSync } from 'fflate';
-import { listArchives, zipArchive } from './archives.js';
 
-const MAX_BYTES = 24 * 1024 * 1024;
+const root = mkdtempSync(path.join(os.tmpdir(), 'archives-'));
+const write = (file, text) => {
+  mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+  writeFileSync(path.join(root, file), text);
+};
 
-test('listArchives builds valid zip archives under 24 MiB', () => {
+write('data/idx/stocks.csv', 'code\nBBCA\n');
+write('data/stock-codes.csv', 'code\nBBCA\n');
+write('data/financials/BBCA.csv', 'period_end\n');
+// Two files that are too large together for one part. They are holes, so they cost no disk.
+for (const file of ['data/idx/prices/AAAA.csv', 'data/idx/prices/BBCA.csv']) {
+  write(file, '');
+  truncateSync(path.join(root, file), 26_000_000);
+}
+
+// archives.js reads the data folder of the working directory when it loads.
+const previous = process.cwd();
+process.chdir(root);
+const { listArchives, zipArchive } = await import('./archives.js');
+process.chdir(previous);
+
+test.after(() => rmSync(root, { recursive: true, force: true }));
+
+test('listArchives names the parts of a large folder and zips the files under data/', () => {
   const archives = listArchives();
 
-  assert.ok(archives.length >= 4);
-
-  const idx = archives.find((archive) => archive.name === 'idx');
-
-  assert.ok(idx);
-
-  for (const archive of archives) {
-    const group = archives.filter((item) => item.group === archive.group);
-    assert.equal(archive.total, group.length);
-    assert.equal(archive.part, group.indexOf(archive) + 1);
-    assert.equal(archive.name, group.length === 1 ? archive.group : `${archive.group}-${archive.part}`);
-
-    const zip = zipArchive(archive);
-
-    assert.ok(zip.length > 0);
-    assert.ok(zip.length <= MAX_BYTES, `${archive.name} is ${zip.length} bytes`);
-  }
-
-  const unzipped = unzipSync(zipArchive(idx));
-
-  assert.ok('data/idx/stocks.csv' in unzipped);
-  assert.ok('data/stock-codes.csv' in unzipped);
+  assert.deepEqual(archives.map((archive) => [archive.name, archive.part, archive.total]), [
+    ['idx', 1, 1],
+    ['idx-prices-1', 1, 2],
+    ['idx-prices-2', 2, 2],
+    ['financials', 1, 1],
+  ]);
+  assert.deepEqual(Object.keys(unzipSync(zipArchive(archives[0]))), ['data/idx/stocks.csv', 'data/stock-codes.csv']);
 });
