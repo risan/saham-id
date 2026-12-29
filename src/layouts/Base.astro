@@ -18,7 +18,7 @@ const switchPath = alternatePath ?? pagePath;
 const absoluteUrl = (targetLocale) => new URL(localizeHref(pagePath, targetLocale), Astro.site).href;
 
 const siteName = 'Saham ID';
-const pageTitle = title === siteName ? title : `${title} · ${siteName}`;
+const pageTitle = `${title} · ${siteName}`;
 const homeUrl = new URL(localizeHref('/', locale), Astro.site).href;
 // What a search result can show: the name of the site for the home page, and the path to a page with a `crumb`.
 const structuredData = crumb
@@ -47,10 +47,8 @@ const CREDITS = [
   ['KSEI', 'https://www.ksei.co.id/'],
 ];
 
-// Four ellipses around a point: the kawung motif, drawn on a 24 x 24 grid.
-const KAWUNG_SHAPES = '<ellipse cx="12" cy="6.5" rx="3.6" ry="5"/><ellipse cx="12" cy="17.5" rx="3.6" ry="5"/><ellipse cx="6.5" cy="12" rx="5" ry="3.6"/><ellipse cx="17.5" cy="12" rx="5" ry="3.6"/>';
-const logoMark = `<svg class="logo-mark" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">${KAWUNG_SHAPES}<circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg>`;
-const faviconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="4" fill="#2e3a8c"/><g transform="translate(4 4)" fill="none" stroke="#dc9a66" stroke-width="1.7">${KAWUNG_SHAPES}<circle cx="12" cy="12" r="1.4" fill="#dc9a66" stroke="none"/></g></svg>`;
+// Three rising leaves of the kawung motif, like the bars of a chart. public/favicon.svg, favicon.ico, apple-touch-icon.png and og.png have the same shape.
+const logoMark = '<svg class="logo-mark" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--accent)" d="M2 22v-3a5 5 0 0 1 5-5v3a5 5 0 0 1-5 5zM9.5 22V13a5 5 0 0 1 5-5v9a5 5 0 0 1-5 5z"/><path fill="var(--soga)" d="M17 22V7a5 5 0 0 1 5-5v15a5 5 0 0 1-5 5z"/></svg>';
 
 const dataDate = latestDataDate();
 const themeLabel = (mode) => m.theme_label({ mode });
@@ -82,7 +80,9 @@ const themeLabel = (mode) => m.theme_label({ mode });
     {indexable && LOCALES.map((alternate) => <link rel="alternate" hreflang={alternate} href={absoluteUrl(alternate)} />)}
     {indexable && <link rel="alternate" hreflang="x-default" href={absoluteUrl('id')} />}
     {!indexable && <meta name="robots" content="noindex" />}
-    <link rel="icon" href={`data:image/svg+xml,${encodeURIComponent(faviconSvg)}`} />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="preload" href={mainFont} as="font" type="font/woff2" crossorigin />
     <title>{pageTitle}</title>
     {indexable && (
@@ -93,7 +93,10 @@ const themeLabel = (mode) => m.theme_label({ mode });
         <meta property="og:description" content={description} />
         <meta property="og:url" content={absoluteUrl(locale)} />
         <meta property="og:locale" content={locale === 'id' ? 'id_ID' : 'en_US'} />
-        <meta name="twitter:card" content="summary" />
+        <meta property="og:image" content={new URL('/og.png', Astro.site).href} />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta name="twitter:card" content="summary_large_image" />
       </Fragment>
     )}
     {structuredData && <script is:inline type="application/ld+json" set:html={JSON.stringify(structuredData).replaceAll('<', '\\u003c')} />}
