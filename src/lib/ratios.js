@@ -1,3 +1,5 @@
+import { subtractCalendarMonths } from './sparkline.js';
+
 const num = (value) => {
   if (value === '' || value === null || value === undefined) {
     return null;
@@ -10,9 +12,6 @@ const num = (value) => {
 
 const round = (value, digits) => (Number.isFinite(value) ? Number(value.toFixed(digits)) : null);
 
-// Allow weighted-average share counts to differ from current shares without hiding clear unit errors.
-const EPS_PER_SHARE_TOLERANCE = 10;
-
 const yearOf = (periodEnd) => (periodEnd ? Number(periodEnd.slice(0, 4)) : null);
 
 function findPeriod(reports, year, period) {
@@ -20,7 +19,8 @@ function findPeriod(reports, year, period) {
 }
 
 // IDX quarterly figures are year-to-date cumulative (Q1=3m, Q2=6m, Q3=9m, FY=12m).
-// TTM(Qn, Y) = Qn(Y) + FY(Y-1) - Qn(Y-1).
+// TTM = latest quarter + the last full year before it - the same quarter one year earlier.
+// A fiscal year does not have to end in December.
 function computeTtm(reports, field) {
   const withField = reports.filter((row) => row[field] !== null && row.period_end);
 
@@ -36,7 +36,10 @@ function computeTtm(reports, field) {
   }
 
   const latestYear = yearOf(latest.period_end);
-  const prevFy = findPeriod(withField, latestYear - 1, 'FY');
+  const yearBefore = subtractCalendarMonths(latest.period_end, 12);
+  const prevFy = withField.findLast(
+    (row) => row.period === 'FY' && row.period_end < latest.period_end && row.period_end > yearBefore,
+  );
   const prevSameQ = findPeriod(withField, latestYear - 1, latest.period);
 
   if (prevFy && prevSameQ && (prevFy.currency || 'IDR') === currency && (prevSameQ.currency || 'IDR') === currency) {
@@ -57,26 +60,6 @@ function computeTtm(reports, field) {
   return { value: null, period_end: null, currency };
 }
 
-function epsMatchesProfitPerShare(eps, profitPerShare) {
-  if (profitPerShare === null) {
-    return true;
-  }
-
-  if (eps === 0 || profitPerShare === 0) {
-    return eps === profitPerShare;
-  }
-
-  if (Math.sign(eps) !== Math.sign(profitPerShare)) {
-    return false;
-  }
-
-  const multiple = Math.abs(eps / profitPerShare);
-
-  return Number.isFinite(multiple)
-    && multiple >= 1 / EPS_PER_SHARE_TOLERANCE
-    && multiple <= EPS_PER_SHARE_TOLERANCE;
-}
-
 export function computeRatios({ financials = [], close = null, listedShares = null }) {
   const normalized = financials
     .map((row) => ({
@@ -88,7 +71,6 @@ export function computeRatios({ financials = [], close = null, listedShares = nu
       total_assets: num(row.total_assets),
       total_liabilities: num(row.total_liabilities),
       total_equity: num(row.total_equity),
-      eps: num(row.eps),
     }))
     .filter((row) => row.period_end && row.period)
     .sort((a, b) => a.period_end.localeCompare(b.period_end));
@@ -109,29 +91,15 @@ export function computeRatios({ financials = [], close = null, listedShares = nu
   }
 
   const profitTtm = computeTtm(normalized, 'net_profit');
-  const epsTtmRaw = computeTtm(normalized, 'eps');
   const latestBalance = [...normalized].reverse().find((row) => row.total_equity !== null);
-  const currency = latestBalance?.currency ?? profitTtm.currency ?? epsTtmRaw.currency ?? 'IDR';
+  const currency = latestBalance?.currency ?? profitTtm.currency ?? 'IDR';
   const shares = num(listedShares);
   const netProfitTtm = profitTtm.currency === currency ? profitTtm.value : null;
-  const profitPerShare = netProfitTtm !== null && shares !== null && shares > 0
-    ? netProfitTtm / shares
-    : null;
-  const hasReportedEps = epsTtmRaw.value !== null;
-  const reportedEpsMatchesProfit = profitTtm.value === null
-    || (epsTtmRaw.period_end === profitTtm.period_end && epsTtmRaw.currency === profitTtm.currency);
-  const reportedEpsIsConsistent = epsMatchesProfitPerShare(epsTtmRaw.value, profitPerShare);
-
-  let epsTtm = null;
-
-  if (hasReportedEps && epsTtmRaw.currency === currency && reportedEpsMatchesProfit && reportedEpsIsConsistent) {
-    epsTtm = epsTtmRaw.value;
-  } else if (!hasReportedEps && netProfitTtm !== null && shares !== null && shares > 0) {
-    epsTtm = round(netProfitTtm / shares, 4);
-  }
+  // In the currency of the report. Six decimals, because a dollar per share can be tiny.
+  const epsTtm = netProfitTtm !== null && shares > 0 ? round(netProfitTtm / shares, 6) : null;
 
   const equity = latestBalance?.total_equity ?? null;
-  const bvps = equity !== null && shares !== null && shares > 0 ? round(equity / shares, 4) : null;
+  const bvps = equity !== null && shares > 0 ? round(equity / shares, 4) : null;
 
   // ROE compares two flow/stock figures in the same reporting currency regardless of IDR share price.
   const roe = netProfitTtm !== null && equity > 0
@@ -141,7 +109,7 @@ export function computeRatios({ financials = [], close = null, listedShares = nu
   // P/E and P/B compare an IDR share price against per-share fundamentals, so only compute for IDR reports.
   const price = num(close);
   const canPriceRatio = currency === 'IDR' && price !== null && price > 0;
-  const peRatio = canPriceRatio && netProfitTtm > 0 && epsTtm > 0 ? round(price / epsTtm, 4) : null;
+  const peRatio = canPriceRatio && netProfitTtm > 0 && shares > 0 ? round((price * shares) / netProfitTtm, 4) : null;
   const pbRatio = canPriceRatio && bvps > 0 ? round(price / bvps, 4) : null;
 
   return {
