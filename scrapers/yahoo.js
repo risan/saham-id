@@ -12,6 +12,8 @@ const WIB_OFFSET_SECONDS = 7 * 60 * 60;
 const REQUEST_DELAY_MS = 500;
 const REQUEST_TIMEOUT_MS = 60 * 1000;
 const CONCURRENCY = 2;
+// Yahoo computes the adjusted closes again on every request, so their last digits move without any market change.
+const ADJ_CLOSE_NOISE = 1e-4;
 
 export const PRICE_HEADER = ['date', 'open', 'high', 'low', 'close', 'adj_close', 'volume'];
 export const DIVIDEND_HEADER = ['ex_date', 'amount', 'currency', 'source'];
@@ -148,6 +150,20 @@ const mergeYahooDividends = (storedRows, newRows) => {
   return [...rowsByDate.values()].sort((a, b) => a[0].localeCompare(b[0]));
 };
 
+// Keeps the stored row when only the noise of its adjusted close differs.
+const mergeYahooPrices = (storedRows, newRows) => {
+  const rowsByDate = new Map(storedRows.map((row) => [row[0], row]));
+  const changedRows = newRows.filter((row) => {
+    const stored = rowsByDate.get(row[0]);
+
+    return !stored
+      || row.some((value, column) => column !== 5 && value !== stored[column])
+      || Math.abs(row[5] - stored[5]) > Math.abs(stored[5]) * ADJ_CLOSE_NOISE;
+  });
+
+  return mergeRowsByDate(storedRows, changedRows);
+};
+
 const mergeIntoFile = async (file, header, newRows, merge = mergeRowsByDate) => {
   const merged = merge(await readCsvRows(file), newRows);
 
@@ -161,7 +177,7 @@ export const storeChart = async (json, code, dataDir = DATA_DIR) => {
   const dividends = parseYahooDividends(json);
   const splits = parseYahooSplits(json);
 
-  await mergeIntoFile(path.join(dataDir, 'yahoo', 'prices', `${code}.csv`), PRICE_HEADER, prices);
+  await mergeIntoFile(path.join(dataDir, 'yahoo', 'prices', `${code}.csv`), PRICE_HEADER, prices, mergeYahooPrices);
 
   if (dividends.length > 0) {
     await mergeIntoFile(path.join(dataDir, 'corporate-actions', 'dividends', `${code}.csv`), DIVIDEND_HEADER, dividends, mergeYahooDividends);
