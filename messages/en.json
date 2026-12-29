@@ -156,7 +156,7 @@
   "compare_loading": "Loading series...",
   "compare_load_failed": "The data failed to load. Reload the page.",
   "compare_chart_title": "Performance (rebased to 100)",
-  "compare_chart_caption": "Stocks use split- and dividend-adjusted closes. Indices use official IDX closing levels.",
+  "compare_chart_caption": "Stocks use closes adjusted for splits, dividends, and rights issues. Indices use official IDX closing levels.",
   "compare_table_title": "Summary",
   "compare_tooltip_value": "Value",
   "compare_no_matches": "No matching stocks or indices.",

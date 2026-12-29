@@ -16,7 +16,8 @@ test('renamed shares retain old datasets in one canonical record and redirect ev
     'data/stock-codes.csv': 'code,first_published,current_code\nOLD,2020-01-01,MIDDLE\nMIDDLE,2021-01-01,NEW\nNEW,2022-01-01,NEW\n',
     'data/idx/prices/OLD.csv': 'date,close,volume,listed_shares\n2020-01-02,10,100,10\n2021-01-04,11,100,10\n',
     'data/idx/prices/MIDDLE.csv': 'date,close,volume\n2021-01-04,12,100\n',
-    'data/idx/prices/NEW.csv': 'date,open,close,volume,listed_shares\n2021-01-04,0,13,100,100000\n2022-01-03,15,14,100,100000\n',
+    'data/idx/prices/NEW.csv': 'date,open,close,previous,volume,listed_shares\n2021-01-04,0,13,10,100,100000\n2022-01-03,15,14,6.5,100,100000\n',
+    'data/indices/ihsg.csv': 'date,value\n2020-01-02,1\n2021-01-04,1\n2022-01-03,1\n',
     'data/corporate-actions/dividends/OLD.csv': 'ex_date,amount,currency,source\n2021-01-04,1,IDR,idx\n',
     'data/corporate-actions/dividends/NEW.csv': 'ex_date,amount,currency,source\n2021-01-04,2,IDR,idx\n',
     'data/financials/OLD.csv': 'period_end,period,currency,net_profit,total_equity,eps\n2020-12-31,FY,IDR,100,1000,0.01\n',
@@ -59,7 +60,9 @@ test('renamed shares retain old datasets in one canonical record and redirect ev
   assert.deepEqual(stocks[0].history.map((row) => row.open), [null, null, 15]);
   // Only an old annual report, so EPS is that year's profit per share of today.
   assert.deepEqual([stocks[0].eps_ttm, stocks[0].eps_currency], [0.001, 'IDR']);
-  assert.equal(stocks[0].history[0].adj_close, 8);
+  // A dividend of 2 on a price of 10, then a rights issue that halves the reference price.
+  assert.equal(stocks[0].history[0].adj_close, 4);
+  assert.equal('previous' in stocks[0].history[0], false);
   assert.equal(stocks[0].financials[0].net_profit, 100);
   // Filed in thousands: 10 per share of the 10 shares of that time.
   assert.equal(stocks[0].financials[0].eps, 10);

@@ -94,6 +94,7 @@ export function readIdxHistory(code) {
       high: toNumber(row.high),
       low: toNumber(row.low),
       close: toNumber(row.close),
+      previous: toNumber(row.previous),
       change: toNumber(row.change),
       volume: toNumber(row.volume),
       value: toNumber(row.value),
@@ -228,6 +229,15 @@ export function fixEpsUnit(report, listedShares) {
   return ratio >= 1 / 3 && ratio <= 3 ? { ...report, eps: Number(eps.toPrecision(12)) } : report;
 }
 
+let tradingDaysCache;
+
+// Every day of the exchange has a level of its main index.
+function tradingDays() {
+  tradingDaysCache ??= readIndexHistory('ihsg').map((point) => point.date);
+
+  return tradingDaysCache;
+}
+
 function buildStock(row, codes = [row.code]) {
   const idxRows = readMerged(codes, readIdxHistory);
   const yahooRows = readMerged(codes, readYahooHistory);
@@ -235,7 +245,7 @@ function buildStock(row, codes = [row.code]) {
   const dividends = dedupeDividends([...codes].reverse().flatMap(readDividends), splits);
   const shareholders = readMerged(codes, readShareholders, (holder) => `${holder.date}:${holder.holder}`);
   const investorTypes = readMerged(codes, readInvestorTypes);
-  const history = mergeAndAdjustHistory({ idxRows, yahooRows, splits, dividends });
+  const history = mergeAndAdjustHistory({ idxRows, yahooRows, splits, dividends, tradingDays: tradingDays() });
   const lastIdx = idxRows.at(-1) ?? null;
   const last = history.at(-1) ?? null;
   const listedShares = toNumber(row.listed_shares) ?? lastIdx?.listed_shares ?? null;
@@ -276,7 +286,7 @@ function buildStock(row, codes = [row.code]) {
     eps_ttm: ratios.eps_ttm,
     eps_currency: ratios.eps_ttm === null ? null : ratios.currency,
     ratios,
-    history: history.map(({ listed_shares: _shares, change: _change, ...point }) => point),
+    history: history.map(({ listed_shares: _shares, previous: _previous, change: _change, ...point }) => point),
     dividends,
     splits,
     financials,

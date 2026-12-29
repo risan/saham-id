@@ -156,7 +156,7 @@
   "compare_loading": "Memuat data...",
   "compare_load_failed": "Data gagal dimuat. Muat ulang halaman.",
   "compare_chart_title": "Kinerja (disetarakan ke 100)",
-  "compare_chart_caption": "Saham memakai harga yang disesuaikan dividen dan split. Indeks memakai level penutupan resmi BEI.",
+  "compare_chart_caption": "Saham memakai harga yang disesuaikan dengan dividen, split, dan rights issue. Indeks memakai level penutupan resmi BEI.",
   "compare_table_title": "Ringkasan",
   "compare_tooltip_value": "Nilai",
   "compare_no_matches": "Tidak ada saham atau indeks yang cocok.",
