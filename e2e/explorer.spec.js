@@ -122,3 +122,14 @@ test('words typed before the scripts start are searched', async ({ page }) => {
   await expect(page).toHaveURL('/?q=BBCA');
   await expect(rows(page).first()).toContainText('BBCA');
 });
+
+test('each language has its own picture for shared links', async ({ page, request }) => {
+  for (const [path, picture] of [
+    ['/', '/og-id.png'],
+    ['/en/', '/og.png'],
+  ]) {
+    await page.goto(path);
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', new RegExp(`${picture}$`));
+    expect((await request.get(picture)).ok()).toBe(true);
+  }
+});

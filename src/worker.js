@@ -9,7 +9,7 @@ import { workerErrors } from './lib/worker-errors.js';
 const STOCK_PATH = /^\/(en\/)?saham\/([A-Za-z0-9_-]+)\/?$/;
 const API_PATH = /^\/api\/stocks\/([A-Za-z0-9_-]+)\.json$/;
 const CSV_PATH = /^\/csv\/(prices|dividends|splits|financials|shareholders|investor-types)\/([A-Za-z0-9_-]+)\.csv$/;
-const CRAWLER_USER_AGENT = /bot|crawl|spider|slurp|preview|facebookexternalhit|lighthouse/i;
+const CRAWLER_USER_AGENT = /bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|lighthouse/i;
 const CORS_METHODS = 'GET, HEAD, OPTIONS';
 const CSV_DATASETS = {
   prices: {
