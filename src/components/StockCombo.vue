@@ -29,6 +29,9 @@ function choose(item) {
   query.value = '';
   stock.value = item.code;
 }
+
+// The list draws only the rows in view, so it must know their height: --option-h in global.css.
+const rowHeight = () => (matchMedia('(pointer: coarse)').matches ? 40 : 30);
 </script>
 
 <template>
@@ -84,7 +87,7 @@ function choose(item) {
           v-else
           v-slot="{ option }"
           :options="stocks"
-          :estimate-size="42"
+          :estimate-size="rowHeight"
           :text-content="(item) => item.code"
         >
           <ComboboxItem class="combo-option stock-option" :value="option" :text-value="option.code">
@@ -111,7 +114,7 @@ function choose(item) {
 }
 .stock-option {
   width: 100%;
-  height: 42px;
+  height: var(--option-h);
 }
 .stock-option strong {
   color: var(--accent);
