@@ -1,5 +1,5 @@
 <script setup>
-import { computed, reactive, ref, shallowRef, watch, watchEffect } from 'vue';
+import { computed, onMounted, onUnmounted, reactive, ref, shallowRef, watchEffect } from 'vue';
 import { getCoreRowModel, getPaginationRowModel, getSortedRowModel, useVueTable } from '@tanstack/vue-table';
 import { PopoverRoot, PopoverTrigger, PopoverContent, PopoverPortal } from 'reka-ui';
 import {
@@ -28,12 +28,11 @@ import StockCell from './StockCell.vue';
 import StockCombo from './StockCombo.vue';
 
 const { stocks, labels } = defineProps({ stocks: Array, labels: Object });
-const params = new URLSearchParams(location.search);
 const defaults = { q: '', stock: '', sector: 'all', board: 'all', status: 'active' };
-const filters = reactive({ ...defaults, q: params.get('q') ?? '' });
-if (!filters.q && stocks.some((stock) => stock.code === params.get('stock'))) {
-  filters.stock = params.get('stock');
-}
+const filters = reactive({ ...defaults });
+// On a slow phone, a reader can type before Vue starts, which then empties the box.
+const typed = import.meta.env.SSR ? '' : (document.querySelector('#q')?.value ?? '');
+const mounted = ref(false);
 
 const choices = {
   sector: knownFirst(
@@ -51,13 +50,8 @@ const STATUSES = [
   ...choices.status.map((value) => ({ value, label: labels.statusLabels[value] })),
   { value: 'all', label: labels.all },
 ];
-for (const [key, values] of Object.entries(choices)) {
-  if (values.includes(params.get(key)) || params.get(key) === 'all') {
-    filters[key] = params.get(key);
-  }
-}
 
-const storageKey = 'explorer-columns';
+const STORAGE_KEY = 'explorer-columns';
 const columns = labels.columns.map(([id, header, kind]) => ({
   id,
   header,
@@ -69,44 +63,42 @@ const columns = labels.columns.map(([id, header, kind]) => ({
   sortUndefined: 'last',
 }));
 
+// The first HTML has every column that can show by itself; until the page knows its width, the styles hide the ones that
+// do not fit.
+const width = ref(Infinity);
+// Only the columns that the reader switched on or off, so that the others keep following the width.
+const ownColumns = ref({});
 // A phone shows cards instead of columns, so there the width does not matter.
-const fitsScreen = (shown) => shown === true || (shown !== false && (innerWidth < 720 || innerWidth >= shown));
-
-function initialVisibility() {
-  let saved;
-  try {
-    saved = JSON.parse(localStorage.getItem(storageKey));
-  } catch {
-    // Storage may be disabled.
-  }
-
-  const hasOwnColumns = Array.isArray(saved) && columns.some((column) => saved.includes(column.id));
-
-  // The first column shows the name too, so the name has no column of its own; it is there to sort by.
-  return Object.fromEntries(
-    labels.columns.map(([id, , , shown]) => [
+const fitsScreen = (from) => from === true || (from !== false && (width.value < 720 || width.value >= from));
+// The first column shows the name too, so the name has no column of its own; it is there to sort by.
+const columnVisibility = computed(() =>
+  Object.fromEntries(
+    labels.columns.map(([id, , , from]) => [
       id,
-      id === 'code' || (id !== 'name' && (hasOwnColumns ? saved.includes(id) : fitsScreen(shown))),
+      id === 'code' || (id !== 'name' && (ownColumns.value[id] ?? fitsScreen(from))),
     ]),
-  );
-}
+  ),
+);
+const widthClasses = Object.fromEntries(
+  labels.columns.filter(([, , , from]) => Number.isFinite(from)).map(([id, , , from]) => [id, `from-${from}`]),
+);
 
 const search = createStockSearch(stocks);
 const results = computed(() => search(filters.q));
 const suggestions = computed(() => filterRows(results.value, filters));
 const isPicked = (stock) => !filters.stock || stock.code === filters.stock;
 const filtered = computed(() => suggestions.value.filter(isPicked));
-const sort = columns.find((col) => col.enableSorting && col.id === params.get('sort'));
 const table = useVueTable({
   get data() {
     return filtered.value;
   },
   columns,
   getRowId: (stock) => stock.code,
-  initialState: {
-    sorting: sort ? [{ id: sort.id, desc: params.get('dir') === 'desc' }] : [],
-    columnVisibility: initialVisibility(),
-    pagination: { pageIndex: 0, pageSize: 50 },
+  initialState: { pagination: { pageIndex: 0, pageSize: 50 } },
+  state: {
+    get columnVisibility() {
+      return columnVisibility.value;
+    },
   },
   enableMultiSort: false,
   getCoreRowModel: getCoreRowModel(),
@@ -160,7 +152,7 @@ const root = ref(null);
 const { showTop } = useGrid(root, () => [{ ...filters }, table.getState().sorting]);
 const rows = computed(() => table.getRowModel().rows);
 const trends = shallowRef(null);
-const period = ref(params.get('period') === '1y' ? '1y' : '3m');
+const period = ref('3m');
 const selectedCodes = ref(new Set());
 const compareHref = computed(() => `${labels.compareHref}?items=${[...selectedCodes.value].join(',')}`);
 const columnIdsByGroup = {
@@ -195,47 +187,93 @@ async function loadTrends() {
 
   isLoadingTrends = false;
 }
-loadTrends();
 
-watch(visible, (cols) => {
+function toggleColumn(column) {
+  ownColumns.value = { ...ownColumns.value, [column.id]: !column.getIsVisible() };
+
   try {
-    localStorage.setItem(storageKey, JSON.stringify(cols.map((col) => col.id)));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(ownColumns.value));
   } catch {
-    // Keep the selection in memory when storage is disabled.
+    // Keep the choice in memory when storage is disabled.
   }
 
   // Another try after a failed request.
-  if (cols.some((col) => col.id === 'trend')) {
-    loadTrends();
-  }
-});
+  loadTrends();
+}
 
-watchEffect(() => {
-  const url = new URL(location.href);
-  for (const [key, value] of Object.entries(filters)) {
-    if (value === defaults[key]) {
-      url.searchParams.delete(key);
-    } else {
-      url.searchParams.set(key, value);
+function readOwnColumns() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+
+    // Until December 2026 this was the list of every column that showed, which also held the ones nobody chose.
+    if (saved && !Array.isArray(saved)) {
+      ownColumns.value = saved;
+    }
+  } catch {
+    // Storage may be disabled.
+  }
+}
+
+function followWidth() {
+  width.value = innerWidth;
+}
+
+function restoreUrl() {
+  const params = new URLSearchParams(location.search);
+
+  filters.q = typed || (params.get('q') ?? '');
+
+  if (!filters.q && stocks.some((stock) => stock.code === params.get('stock'))) {
+    filters.stock = params.get('stock');
+  }
+
+  for (const [key, values] of Object.entries(choices)) {
+    if (values.includes(params.get(key)) || params.get(key) === 'all') {
+      filters[key] = params.get(key);
     }
   }
 
-  const [current] = table.getState().sorting;
-  if (current) {
-    url.searchParams.set('sort', current.id);
-    url.searchParams.set('dir', current.desc ? 'desc' : 'asc');
-  } else {
-    url.searchParams.delete('sort');
-    url.searchParams.delete('dir');
+  if (columns.some((column) => column.enableSorting && column.id === params.get('sort'))) {
+    table.setSorting([{ id: params.get('sort'), desc: params.get('dir') === 'desc' }]);
   }
 
-  if (period.value === '1y') {
-    url.searchParams.set('period', period.value);
-  } else {
-    url.searchParams.delete('period');
+  if (params.get('period') === '1y') {
+    period.value = '1y';
+  }
+}
+
+function saveUrl() {
+  const url = new URL(location.href);
+  const [sort] = table.getState().sorting;
+  const values = {
+    ...Object.fromEntries(Object.entries(filters).map(([key, value]) => [key, value === defaults[key] ? '' : value])),
+    sort: sort?.id,
+    dir: sort && (sort.desc ? 'desc' : 'asc'),
+    period: period.value === '1y' ? '1y' : '',
+  };
+
+  for (const [key, value] of Object.entries(values)) {
+    if (value) {
+      url.searchParams.set(key, value);
+    } else {
+      url.searchParams.delete(key);
+    }
   }
 
   history.replaceState(history.state, '', url);
+}
+
+onMounted(() => {
+  restoreUrl();
+  readOwnColumns();
+  followWidth();
+  mounted.value = true;
+  window.addEventListener('resize', followWidth);
+  watchEffect(saveUrl);
+  loadTrends();
+});
+onUnmounted(() => {
+  window.removeEventListener('resize', followWidth);
 });
 
 function exportCsv() {
@@ -283,11 +321,14 @@ function ariaSort(column) {
 function columnClasses(column) {
   const { kind } = column.columnDef.meta;
 
-  return {
-    'c-main': column.id === 'code',
-    num: !['text', 'chart'].includes(kind),
-    'is-sorted': Boolean(ariaSort(column)),
-  };
+  return [
+    !mounted.value && widthClasses[column.id],
+    {
+      'c-main': column.id === 'code',
+      num: !['text', 'chart'].includes(kind),
+      'is-sorted': Boolean(ariaSort(column)),
+    },
+  ];
 }
 
 const isCompareDisabled = (code) => !selectedCodes.value.has(code) && selectedCodes.value.size >= MAX_COMPARE_ITEMS;
@@ -328,7 +369,7 @@ const isCompareDisabled = (code) => !selectedCodes.value.has(code) && selectedCo
                   <section v-for="group in columnGroups" :key="group.id" class="column-group">
                     <h3>{{ group.label }}</h3>
                     <label v-for="column in group.columns" :key="column.id" class="flex items-center gap-2">
-                      <input type="checkbox" :checked="column.getIsVisible()" @change="column.toggleVisibility()" />
+                      <input type="checkbox" :checked="column.getIsVisible()" @change="toggleColumn(column)" />
                       {{ column.columnDef.header }}
                     </label>
                   </section>
@@ -447,6 +488,17 @@ const isCompareDisabled = (code) => !selectedCodes.value.has(code) && selectedCo
 <style scoped>
 .is-needed {
   display: flex;
+}
+/* Only for the first HTML; later the script knows the width. The widths are the ones of the home page. */
+@media (max-width: 839px) {
+  .from-840 {
+    display: none;
+  }
+}
+@media (max-width: 1359px) {
+  .from-1360 {
+    display: none;
+  }
 }
 .cell-text {
   display: block;

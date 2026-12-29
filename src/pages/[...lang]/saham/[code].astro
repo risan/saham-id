@@ -149,7 +149,7 @@ const websiteHref = stock.website
 const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/Berita-Investor/2026/20261027-9m26-corporate-presentation.pdf#page=32';
 ---
 
-<Base title={m.stock_title({ code: stock.code, name: stock.name })} section="stocks">
+<Base crumb={stock.code} title={m.stock_title({ code: stock.code, name: stock.name })} section="stocks">
   <div class="stock-head">
     <div>
       <h1 class="page-title"><span class="mono">{stock.code}</span> <span class="muted">{stock.name}</span></h1>
@@ -187,10 +187,13 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
   {series.length > 1 ? (
     <div class="chart-card">
       <div class="chart-controls">
-        <div class="seg" role="group" aria-label={m.chart_range_label()} id="range-group">
-          {RANGES.map(([key, label]) => (
-            <button type="button" data-range={key} aria-pressed={key === '1y' ? 'true' : 'false'}>{label}</button>
-          ))}
+        <div class="chart-range">
+          <div class="seg" role="group" aria-label={m.chart_range_label()} id="range-group">
+            {RANGES.map(([key, label]) => (
+              <button type="button" data-range={key} aria-pressed={key === '1y' ? 'true' : 'false'}>{label}</button>
+            ))}
+          </div>
+          <button type="button" class="btn zoom-reset" id="zoom-reset" hidden>{m.chart_zoom_reset()}</button>
         </div>
         <div class="seg" role="group" id="mode-group">
           <button type="button" data-mode="adj" aria-pressed="true">{m.chart_adjusted()}</button>
@@ -359,6 +362,7 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
   <script>
     import uPlot from 'uplot';
     import 'uplot/dist/uPlot.min.css';
+    import { ZOOM_DRAG, attachZoomReset, dateTicks, utcDate } from '../../../lib/chart-tools.js';
     import { rangeStartDate } from '../../../lib/compare.js';
 
     const priceEl = document.getElementById('price-chart');
@@ -517,14 +521,16 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
           width,
           height: 280,
           legend: { show: false },
+          tzDate: utcDate,
           cursor: {
+            drag: ZOOM_DRAG,
             x: true,
             y: false,
             sync: { key: 'stock-detail-chart', setSeries: false, scales: ['x', null] },
           },
           hooks: { setCursor: [updateTooltip] },
           axes: [
-            { stroke: palette.ink, grid: { stroke: palette.rule, width: 1 } },
+            { stroke: palette.ink, grid: { stroke: palette.rule, width: 1 }, values: dateTicks(tooltipEl.dataset.locale) },
             { stroke: palette.ink, grid: { stroke: palette.rule, width: 1 }, size: 68 },
           ],
           series: [
@@ -537,7 +543,9 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
           width,
           height: 110,
           legend: { show: false },
+          tzDate: utcDate,
           cursor: {
+            drag: ZOOM_DRAG,
             x: true,
             y: false,
             points: { show: false },
@@ -545,7 +553,7 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
           },
           hooks: { setCursor: [updateTooltip] },
           axes: [
-            { stroke: palette.ink, grid: { stroke: palette.rule, width: 1 } },
+            { stroke: palette.ink, grid: { stroke: palette.rule, width: 1 }, values: dateTicks(tooltipEl.dataset.locale) },
             {
               stroke: palette.ink,
               grid: { stroke: palette.rule, width: 1 },
@@ -566,6 +574,7 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
         }, [xs, vs], volEl);
 
         for (const plot of [pricePlot, volPlot]) {
+          attachZoomReset(plot, document.getElementById('zoom-reset'), render);
           plot.over.addEventListener('pointerenter', () => {
             active = true;
           });

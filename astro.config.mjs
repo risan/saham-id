@@ -4,6 +4,7 @@ import { rename, rmdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import { defineConfig } from 'astro/config';
+import { sitemap } from './scripts/sitemap.js';
 import { publishMaps } from './src/vendor/ooops/upload-maps.mjs';
 
 // Astro only writes the root 404 page as 404.html. Cloudflare serves the nearest 404.html up the path, so /en/ needs its own.
@@ -42,7 +43,7 @@ export default defineConfig({
   site: 'https://saham.risanb.com',
   output: 'static',
   build: { concurrency: 1 },
-  integrations: [vue({ appEntrypoint: '/src/lib/vue-app.js' }), englishNotFoundPage, sourceMaps],
+  integrations: [vue({ appEntrypoint: '/src/lib/vue-app.js' }), englishNotFoundPage, sourceMaps, sitemap],
   i18n: {
     defaultLocale: 'id',
     locales: ['id', 'en'],

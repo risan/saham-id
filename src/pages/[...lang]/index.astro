@@ -12,7 +12,7 @@ export const getStaticPaths = () => localePaths();
 
 const locale = Astro.currentLocale ?? 'id';
 const stocks = allStocks().map(stockSummary);
-// With every column, the table needs this width.
+// With every column, the table needs this width. StockGrid.vue has the same widths in its styles.
 const WIDE = 1360;
 // The id, the label, the kind, and whether the table shows it: always, from a width in pixels, or only on request.
 const COLUMNS = [
@@ -101,5 +101,5 @@ const pageData = {
     <h1 class="page-title">{m.home_title()}</h1>
     <p class="lede">{m.home_lede()}</p>
   </div>
-  <StockGrid client:only="vue" stocks={stocks} labels={pageData} />
+  <StockGrid client:load stocks={stocks} labels={pageData} />
 </Base>

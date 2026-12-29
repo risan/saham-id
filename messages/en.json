@@ -65,6 +65,7 @@
   "chart_adjusted": "Adjusted close",
   "chart_raw": "Raw close",
   "chart_range_label": "Time range",
+  "chart_zoom_reset": "Reset zoom",
   "period_1m": "1M",
   "period_6m": "6M",
   "period_ytd": "YTD",

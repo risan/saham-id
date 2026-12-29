@@ -33,6 +33,11 @@ test('the columns that a reader chose stay, and the CSV has them', async ({ page
   await page.reload();
   await expect(head(page)).toContainText(/papan/i);
   await expect(head(page)).not.toContainText(/roe/i);
+  // The columns that nobody chose keep following the width.
+  await expect(head(page)).toContainText(/volume/i);
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await expect(head(page)).not.toContainText(/volume/i);
+  await expect(head(page)).toContainText(/papan/i);
 
   const waiting = page.waitForEvent('download');
 
@@ -98,4 +103,22 @@ test('the English page has its own texts', async ({ page, open }) => {
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.locator('#count')).toHaveText('1 stock');
   await expect(page.locator('#columns-btn')).toHaveText('Columns');
+});
+
+test('words typed before the scripts start are searched', async ({ page }) => {
+  let start;
+  const held = new Promise((resolve) => {
+    start = resolve;
+  });
+
+  await page.route('**/_astro/*.js', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto('/', { waitUntil: 'commit' });
+  await expect(rows(page)).toHaveCount(50);
+  await page.locator('#q').fill('BBCA');
+  start();
+  await expect(page).toHaveURL('/?q=BBCA');
+  await expect(rows(page).first()).toContainText('BBCA');
 });

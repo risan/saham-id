@@ -83,10 +83,13 @@ const pageData = {
   <section id="compare-chart-section" hidden>
     <h2>{m.compare_chart_title()}</h2>
     <div class="chart-card">
-      <div class="seg" role="group" aria-label={m.chart_range_label()} id="compare-range">
-        {CHART_RANGES.map((range) => (
-          <button type="button" data-range={range} aria-pressed={range === '1y' ? 'true' : 'false'}>{RANGE_LABELS[range]}</button>
-        ))}
+      <div class="chart-range">
+        <div class="seg" role="group" aria-label={m.chart_range_label()} id="compare-range">
+          {CHART_RANGES.map((range) => (
+            <button type="button" data-range={range} aria-pressed={range === '1y' ? 'true' : 'false'}>{RANGE_LABELS[range]}</button>
+          ))}
+        </div>
+        <button type="button" class="btn zoom-reset" id="zoom-reset" hidden>{m.chart_zoom_reset()}</button>
       </div>
       <div class="chart" id="compare-chart"></div>
       <p class="muted small">{m.compare_chart_caption()}</p>
@@ -116,6 +119,7 @@ const pageData = {
   <script>
     import uPlot from 'uplot';
     import 'uplot/dist/uPlot.min.css';
+    import { ZOOM_DRAG, attachZoomReset, dateTicks, utcDate } from '../../../lib/chart-tools.js';
     import { CHART_RANGES, rebaseSeries } from '../../../lib/compare.js';
     import { formatDate, formatNumber, formatPercent } from '../../../lib/format.js';
 
@@ -409,8 +413,10 @@ const pageData = {
         height: 340,
         hooks: { setCursor: [] },
         legend: { show: false },
+        cursor: { drag: ZOOM_DRAG },
+        tzDate: utcDate,
         axes: [
-          { stroke: axisInk, grid: { stroke: gridRule, width: 1 } },
+          { stroke: axisInk, grid: { stroke: gridRule, width: 1 }, values: dateTicks(config.locale) },
           { stroke: axisInk, grid: { stroke: gridRule, width: 1 }, size: 56 },
         ],
         series: [
@@ -424,6 +430,7 @@ const pageData = {
       }, data, chartEl);
 
       attachChartTooltip(plot, dates, series, colors);
+      attachZoomReset(plot, document.getElementById('zoom-reset'), renderAll);
 
       tbody.replaceChildren(...series.map((item, index) => {
         const tr = document.createElement('tr');
