@@ -2,7 +2,7 @@
 import Base from '../../../layouts/Base.astro';
 import HistoryTable from '../../../components/HistoryTable.astro';
 import { allStocks } from '../../../lib/data.js';
-import { formatCompact, formatDate, formatNumber, formatPercent } from '../../../lib/format.js';
+import { formatCompact, formatDate, formatEps, formatNumber, formatPercent } from '../../../lib/format.js';
 import { localePaths, localizeHref } from '../../../lib/i18n.js';
 import { icon } from '../../../lib/icons.js';
 import * as m from '../../../paraglide/messages.js';
@@ -31,7 +31,7 @@ const figures = [
   [m.label_pe_ratio(), formatNumber(stock.pe_ratio, locale, 2)],
   [m.label_pb_ratio(), formatNumber(stock.pb_ratio, locale, 2)],
   [m.label_roe(), formatPercent(stock.roe, locale)],
-  [m.label_eps_ttm(), formatNumber(stock.eps_ttm, locale, 2)],
+  [m.label_eps_ttm(), formatEps(stock.eps_ttm, stock.eps_currency, locale)],
   [m.label_last_date(), formatDate(stock.last_date, locale)],
 ];
 
@@ -116,7 +116,7 @@ const financialRows = [...stock.financials]
     { text: formatCompact(row.total_assets, locale), sortValue: row.total_assets },
     { text: formatCompact(row.total_liabilities, locale), sortValue: row.total_liabilities },
     { text: formatCompact(row.total_equity, locale), sortValue: row.total_equity },
-    { text: formatNumber(row.eps, locale, 2), sortValue: row.eps },
+    { text: formatEps(row.eps, row.currency, locale), sortValue: row.eps },
     {
       text: row.source_url ? (row.published ? formatDate(row.published, locale) : 'ZIP/PDF') : '-',
       href: row.source_url,
@@ -149,7 +149,7 @@ const websiteHref = stock.website
 const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/Berita-Investor/2026/20261027-9m26-corporate-presentation.pdf#page=32';
 ---
 
-<Base title={m.stock_title({ code: stock.code, name: stock.name })} section="stocks">
+<Base crumb={stock.code} title={m.stock_title({ code: stock.code, name: stock.name })} section="stocks">
   <div class="stock-head">
     <div>
       <h1 class="page-title"><span class="mono">{stock.code}</span> <span class="muted">{stock.name}</span></h1>
@@ -187,10 +187,13 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
   {series.length > 1 ? (
     <div class="chart-card">
       <div class="chart-controls">
-        <div class="seg" role="group" aria-label={m.chart_range_label()} id="range-group">
-          {RANGES.map(([key, label]) => (
-            <button type="button" data-range={key} aria-pressed={key === '1y' ? 'true' : 'false'}>{label}</button>
-          ))}
+        <div class="chart-range">
+          <div class="seg" role="group" aria-label={m.chart_range_label()} id="range-group">
+            {RANGES.map(([key, label]) => (
+              <button type="button" data-range={key} aria-pressed={key === '1y' ? 'true' : 'false'}>{label}</button>
+            ))}
+          </div>
+          <button type="button" class="btn zoom-reset" id="zoom-reset" hidden>{m.chart_zoom_reset()}</button>
         </div>
         <div class="seg" role="group" id="mode-group">
           <button type="button" data-mode="adj" aria-pressed="true">{m.chart_adjusted()}</button>
@@ -359,6 +362,7 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
   <script>
     import uPlot from 'uplot';
     import 'uplot/dist/uPlot.min.css';
+    import { ZOOM_DRAG, attachZoomReset, dateTicks, utcDate } from '../../../lib/chart-tools.js';
     import { rangeStartDate } from '../../../lib/compare.js';
 
     const priceEl = document.getElementById('price-chart');
@@ -392,6 +396,7 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
         timeZone: 'UTC',
       });
       const volumeFormatter = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
+      const priceAxisFormatter = new Intl.NumberFormat(locale);
       const volumeAxisFormatter = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
       const adjustedPriceFormatter = new Intl.NumberFormat(locale, {
         maximumFractionDigits: 2,
@@ -417,9 +422,8 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
           return allPoints;
         }
 
-        const sliced = allPoints.filter(([date]) => date >= start);
-
-        return sliced.length > 1 ? sliced : allPoints;
+        // From the last price on or before the start, as on the compare page and in the return of one year.
+        return allPoints.slice(Math.max(allPoints.findLastIndex(([date]) => date <= start), 0));
       }
 
       function updateTooltip(plot) {
@@ -517,15 +521,17 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
           width,
           height: 280,
           legend: { show: false },
+          tzDate: utcDate,
           cursor: {
+            drag: ZOOM_DRAG,
             x: true,
             y: false,
             sync: { key: 'stock-detail-chart', setSeries: false, scales: ['x', null] },
           },
           hooks: { setCursor: [updateTooltip] },
           axes: [
-            { stroke: palette.ink, grid: { stroke: palette.rule, width: 1 } },
-            { stroke: palette.ink, grid: { stroke: palette.rule, width: 1 }, size: 68 },
+            { stroke: palette.ink, grid: { stroke: palette.rule, width: 1 }, values: dateTicks(tooltipEl.dataset.locale) },
+            { stroke: palette.ink, grid: { stroke: palette.rule, width: 1 }, size: 68, values: (_, ticks) => ticks.map((tick) => priceAxisFormatter.format(tick)) },
           ],
           series: [
             {},
@@ -537,7 +543,9 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
           width,
           height: 110,
           legend: { show: false },
+          tzDate: utcDate,
           cursor: {
+            drag: ZOOM_DRAG,
             x: true,
             y: false,
             points: { show: false },
@@ -545,7 +553,7 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
           },
           hooks: { setCursor: [updateTooltip] },
           axes: [
-            { stroke: palette.ink, grid: { stroke: palette.rule, width: 1 } },
+            { stroke: palette.ink, grid: { stroke: palette.rule, width: 1 }, values: dateTicks(tooltipEl.dataset.locale) },
             {
               stroke: palette.ink,
               grid: { stroke: palette.rule, width: 1 },
@@ -566,6 +574,9 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
         }, [xs, vs], volEl);
 
         for (const plot of [pricePlot, volPlot]) {
+          attachZoomReset(plot, document.getElementById('zoom-reset'), render);
+          // A sideways finger moves the tooltip, and a vertical one still scrolls the page.
+          plot.over.style.touchAction = 'pan-y';
           plot.over.addEventListener('pointerenter', () => {
             active = true;
           });

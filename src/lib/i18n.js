@@ -7,10 +7,6 @@ const INTL_LOCALES = { id: 'id-ID', en: 'en-US' };
 
 export const intlLocale = (locale) => INTL_LOCALES[locale] ?? INTL_LOCALES[DEFAULT_LOCALE];
 
-export const isLocale = (value) => LOCALES.includes(value);
-
-export const otherLocale = (locale) => (locale === DEFAULT_LOCALE ? 'en' : DEFAULT_LOCALE);
-
 // The pages of this site. JSON, CSV, and zip files are the same in every language, so their paths stay as they are.
 const PAGE_HREF = /^\/(?:[?#].*)?$|^\/(?:saham|api|download|compare)\/[^.?#]*(?:[?#].*)?$/;
 

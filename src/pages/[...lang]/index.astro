@@ -11,8 +11,11 @@ import * as m from '../../paraglide/messages.js';
 export const getStaticPaths = () => localePaths();
 
 const locale = Astro.currentLocale ?? 'id';
-const stocks = allStocks().map(stockSummary);
-// With every column, the table needs this width.
+// The grid does not use these, so they stay out of the page.
+const stocks = allStocks()
+  .map(stockSummary)
+  .map(({ adj_close: _a, listed_shares: _s, listing_date: _l, delisting_date: _d, website: _w, ...stock }) => stock);
+// With every column, the table needs this width. StockGrid.vue has the same widths in its styles.
 const WIDE = 1360;
 // The id, the label, the kind, and whether the table shows it: always, from a width in pixels, or only on request.
 const COLUMNS = [
@@ -32,7 +35,7 @@ const COLUMNS = [
   ['pe_ratio', m.col_pe_ratio(), 'ratio', WIDE],
   ['pb_ratio', m.col_pb_ratio(), 'ratio', WIDE],
   ['roe', m.col_roe(), 'percent', WIDE],
-  ['eps_ttm', m.col_eps_ttm(), 'ratio', false],
+  ['eps_ttm', m.col_eps_ttm(), 'eps', false],
   ['last_date', m.col_last_date(), 'text', false],
 ];
 const SOURCE_COUNT = 3;
@@ -101,5 +104,5 @@ const pageData = {
     <h1 class="page-title">{m.home_title()}</h1>
     <p class="lede">{m.home_lede()}</p>
   </div>
-  <StockGrid client:only="vue" stocks={stocks} labels={pageData} />
+  <StockGrid client:load stocks={stocks} labels={pageData} />
 </Base>

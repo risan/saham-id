@@ -43,6 +43,7 @@ const pageData = {
     maxNotice: m.compare_max_notice({ max: MAX_COMPARE_ITEMS }),
     empty: m.compare_empty(),
     loading: m.compare_loading(),
+    failed: m.compare_load_failed(),
     stockKind: m.compare_kind_stock(),
     indexKind: m.compare_kind_index(),
     search: m.compare_picker_label(),
@@ -83,10 +84,13 @@ const pageData = {
   <section id="compare-chart-section" hidden>
     <h2>{m.compare_chart_title()}</h2>
     <div class="chart-card">
-      <div class="seg" role="group" aria-label={m.chart_range_label()} id="compare-range">
-        {CHART_RANGES.map((range) => (
-          <button type="button" data-range={range} aria-pressed={range === '1y' ? 'true' : 'false'}>{RANGE_LABELS[range]}</button>
-        ))}
+      <div class="chart-range">
+        <div class="seg" role="group" aria-label={m.chart_range_label()} id="compare-range">
+          {CHART_RANGES.map((range) => (
+            <button type="button" data-range={range} aria-pressed={range === '1y' ? 'true' : 'false'}>{RANGE_LABELS[range]}</button>
+          ))}
+        </div>
+        <button type="button" class="btn zoom-reset" id="zoom-reset" hidden>{m.chart_zoom_reset()}</button>
       </div>
       <div class="chart" id="compare-chart"></div>
       <p class="muted small">{m.compare_chart_caption()}</p>
@@ -116,6 +120,7 @@ const pageData = {
   <script>
     import uPlot from 'uplot';
     import 'uplot/dist/uPlot.min.css';
+    import { ZOOM_DRAG, attachZoomReset, dateTicks, utcDate } from '../../../lib/chart-tools.js';
     import { CHART_RANGES, rebaseSeries } from '../../../lib/compare.js';
     import { formatDate, formatNumber, formatPercent } from '../../../lib/format.js';
 
@@ -291,6 +296,8 @@ const pageData = {
       chart.over.addEventListener('pointerdown', touchCursor);
       chart.over.addEventListener('pointermove', touchCursor);
       chart.over.addEventListener('pointercancel', hide);
+      // A sideways finger moves the tooltip, and a vertical one still scrolls the page.
+      chart.over.style.touchAction = 'pan-y';
       chart.hooks.setCursor.push(update);
     }
 
@@ -373,7 +380,20 @@ const pageData = {
       emptyEl.textContent = config.labels.loading;
       emptyEl.hidden = false;
 
-      const loaded = await Promise.all(resolved.map(loadSeries));
+      let loaded;
+
+      try {
+        loaded = await Promise.all(resolved.map(loadSeries));
+      } catch (error) {
+        if (version === renderVersion) {
+          emptyEl.textContent = config.labels.failed;
+          chartSection.hidden = true;
+          tableSection.hidden = true;
+        }
+
+        // Thrown on, so that the error tracker still gets it.
+        throw error;
+      }
 
       if (version !== renderVersion) {
         return;
@@ -404,14 +424,18 @@ const pageData = {
         plot.destroy();
       }
 
+      const axisFormatter = new Intl.NumberFormat(config.locale);
+
       plot = new uPlot({
         width: Math.max(chartEl.clientWidth, 260),
         height: 340,
         hooks: { setCursor: [] },
         legend: { show: false },
+        cursor: { drag: ZOOM_DRAG },
+        tzDate: utcDate,
         axes: [
-          { stroke: axisInk, grid: { stroke: gridRule, width: 1 } },
-          { stroke: axisInk, grid: { stroke: gridRule, width: 1 }, size: 56 },
+          { stroke: axisInk, grid: { stroke: gridRule, width: 1 }, values: dateTicks(config.locale) },
+          { stroke: axisInk, grid: { stroke: gridRule, width: 1 }, size: 56, values: (_, ticks) => ticks.map((tick) => axisFormatter.format(tick)) },
         ],
         series: [
           {},
@@ -424,6 +448,7 @@ const pageData = {
       }, data, chartEl);
 
       attachChartTooltip(plot, dates, series, colors);
+      attachZoomReset(plot, document.getElementById('zoom-reset'), renderAll);
 
       tbody.replaceChildren(...series.map((item, index) => {
         const tr = document.createElement('tr');

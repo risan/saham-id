@@ -33,6 +33,13 @@ const PERIODS = [
 ];
 const REVENUE_CONCEPTS = ['SalesAndRevenue', 'Revenue', 'RevenueFromContractsWithCustomers', 'RevenueFromInsurancePremiums', 'InterestIncome'];
 const EPS_CONCEPTS = ['BasicEarningsLossPerShareFromContinuingOperations', 'BasicEarningsLossPerShare'];
+// revenue, net_profit, total_assets, total_liabilities, total_equity
+const MONEY_COLUMNS = [3, 4, 5, 6, 7];
+// The money columns and eps
+const FIGURE_COLUMNS = [...MONEY_COLUMNS, 8];
+const UNIT_TOLERANCE = 1.5;
+// Total assets that a listed company can have. Figures outside are in a wrong unit.
+const ASSET_RANGE = { IDR: [1e9, 1e17], USD: [1e5, 1e13] };
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 
 const fetcher = createTextFetcher({ headers: { 'User-Agent': USER_AGENT }, timeoutMs: 30000, delayMs: DELAY_MS });
@@ -80,8 +87,9 @@ const findFactMatch = (html, concept, contextPrefix) => {
 
 // Values are printed scaled (scale="6" means millions), so they are multiplied back to full units.
 // Some issuers emit EPS with scale="0" while dividing it by the statement's unit scale (e.g. 0.000271 in
-// millions = 271, or 0.00000017983 in billions = 179.83); rescale when statementScale >= 6.
-const readFact = (html, concept, contextPrefix, statementScale = 0) => {
+// millions = 271, or 0.00000017983 in billions = 179.83); rescale when statementScale >= 6. Only rupiah: a few
+// thousandths of a dollar per share are a normal figure.
+const readFact = (html, concept, contextPrefix, statementScale) => {
   const fact = findFactMatch(html, concept, contextPrefix);
 
   if (!fact) {
@@ -121,7 +129,7 @@ export const parseReport = (files) => {
     ?? html.match(/<idx-dei(?:-[^:>]+)?:DescriptionOfPresentationCurrency\b[^>]*>([^<]*)/)?.[1];
   const currency = currencyText?.trim().match(/(?:^|\/\s*)([A-Z]{3})$/)?.[1] ?? '';
   const firstOf = (concepts, contextPrefix) => currency
-    ? concepts.map((concept) => readFact(html, concept, contextPrefix, statementScale)).find((value) => value !== '') ?? ''
+    ? concepts.map((concept) => readFact(html, concept, contextPrefix, currency === 'IDR' ? statementScale : 0)).find((value) => value !== '') ?? ''
     : '';
 
   return {
@@ -299,6 +307,89 @@ export const fetchBulkList = async (year, periode, fetchText = fetcher.fetchText
   }
 };
 
+const isAbout = (value, target) => value / target <= UNIT_TOLERANCE && value / target >= 1 / UNIT_TOLERANCE;
+
+const isPossible = (row) => Number(row[5]) >= ASSET_RANGE[row[2]]?.[0] && Number(row[5]) <= ASSET_RANGE[row[2]][1];
+
+// How many powers of 1,000 the total assets of two reports are apart.
+const unitSteps = (row, other) => Math.round(Math.log(Number(row[5]) / Number(other?.[5])) / Math.log(1000)) || 0;
+
+// The middle one by total assets.
+const middleReport = (rows) => rows.toSorted((a, b) => Number(a[5]) - Number(b[5]))[Math.floor(rows.length / 2)];
+
+// New reports are measured against the stored ones. A first scrape has none, so three new ones have to agree.
+const referenceReports = (storedRows, freshRows) => {
+  const stored = storedRows.filter(isPossible);
+
+  if (stored.length > 0) {
+    return stored;
+  }
+
+  const fresh = freshRows.filter(isPossible);
+  const middle = middleReport(fresh);
+  const agreeing = fresh.filter((row) => row[2] === middle[2] && isAbout(Number(row[5]), Number(middle[5])));
+
+  return agreeing.length >= 3 ? agreeing : [];
+};
+
+// Some filings name the wrong currency or unit. Similar figures under another currency are a wrong currency,
+// because rupiah figures are thousands of times larger. Total assets that are off by about a power of 1,000 are
+// a wrong unit; any other jump can be real.
+const correctReport = (filed, reference) => {
+  const typical = middleReport(reference);
+  const hasWrongCurrency = typical && filed[2] !== typical[2] && [filed[2], typical[2]].includes('IDR')
+    && isAbout(Number(filed[5]), Number(typical[5]));
+  const row = hasWrongCurrency ? filed.with(2, typical[2]) : filed;
+  const measure = middleReport(reference.filter((other) => other[2] === row[2]));
+  const steps = unitSteps(row, measure);
+
+  if (!steps || !isAbout(Number(row[5]) / Number(measure[5]), 1000 ** steps)) {
+    return row;
+  }
+
+  // Dividing by a whole number is exact, multiplying by 0.000001 is not.
+  const rescale = (value) => (steps > 0 ? value / 1000 ** steps : value * 1000 ** -steps);
+
+  return row.map((value, column) => (
+    MONEY_COLUMNS.includes(column) && value !== '' ? String(Number(rescale(Number(value)).toFixed(4))) : value
+  ));
+};
+
+// Adds newly read reports to the stored ones. Only the new ones are corrected.
+export const mergeReports = (storedRows, freshRows, warn = console.warn) => {
+  const storedByDate = new Map(storedRows.map((row) => [row[0], row]));
+  const reference = referenceReports(storedRows, freshRows);
+  const corrected = freshRows.map((filed) => {
+    const stored = storedByDate.get(filed[0]);
+
+    // A filing that is read again, with the figures that are stored, stays as it is.
+    if (stored && [2, ...MONEY_COLUMNS].every((column) => filed[column] === '' || filed[column] === stored[column])) {
+      return filed;
+    }
+
+    const row = correctReport(filed, reference);
+    const isDoubtful = reference.length === 0
+      && freshRows.some((other) => isPossible(other) && other[2] === row[2] && unitSteps(row, other) !== 0);
+
+    if (row !== filed) {
+      warn(`${row[0]}: corrected the currency or unit of the filing`);
+    } else if (Number(row[5]) > 0 && (!isPossible(row) || isDoubtful)) {
+      warn(`${row[0]}: the unit of the filing looks wrong; kept as filed`);
+    }
+
+    return row;
+  });
+  // A stored figure fills a gap only when both are in the same currency.
+  const currencies = new Map(corrected.map((row) => [row[0], row[2]]));
+  const fillers = storedRows.map((row) => (
+    currencies.has(row[0]) && currencies.get(row[0]) !== row[2]
+      ? row.map((value, column) => (FIGURE_COLUMNS.includes(column) ? '' : value))
+      : row
+  ));
+
+  return mergeRowsByDate(fillers, corrected);
+};
+
 const scrapeCodeGroup = async ({ code, items, outDir, force }) => {
   const file = path.join(outDir, `${code}.csv`);
   const stored = await readCsvRows(file);
@@ -323,7 +414,9 @@ const scrapeCodeGroup = async ({ code, items, outDir, force }) => {
     return 0;
   }
 
-  await writeFileAtomic(file, toCsv(HEADER, mergeRowsByDate(stored, fresh)));
+  const merged = mergeReports(stored, fresh, (message) => console.warn(`${code} ${message}`));
+
+  await writeFileAtomic(file, toCsv(HEADER, merged));
 
   return fresh.length;
 };

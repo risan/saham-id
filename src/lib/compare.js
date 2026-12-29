@@ -1,32 +1,19 @@
+import { subtractCalendarMonths } from './sparkline.js';
+
 export const CHART_RANGES = ['1m', '6m', 'ytd', '1y', '3y', '5y', 'all'];
 export const MAX_COMPARE_ITEMS = 5;
+const RANGE_MONTHS = { '1m': 1, '6m': 6, '1y': 12, '3y': 36, '5y': 60 };
 
 export function rangeStartDate(endDate, range) {
   if (!endDate || range === 'all') {
     return null;
   }
 
-  const [year, month, day] = endDate.split('-').map(Number);
-
   if (range === 'ytd') {
-    return `${year}-01-01`;
+    return `${endDate.slice(0, 4)}-01-01`;
   }
 
-  const date = new Date(Date.UTC(year, month - 1, day));
-
-  if (range === '1m') {
-    date.setUTCMonth(date.getUTCMonth() - 1);
-  } else if (range === '6m') {
-    date.setUTCMonth(date.getUTCMonth() - 6);
-  } else if (range === '1y') {
-    date.setUTCFullYear(date.getUTCFullYear() - 1);
-  } else if (range === '3y') {
-    date.setUTCFullYear(date.getUTCFullYear() - 3);
-  } else if (range === '5y') {
-    date.setUTCFullYear(date.getUTCFullYear() - 5);
-  }
-
-  return date.toISOString().slice(0, 10);
+  return subtractCalendarMonths(endDate, RANGE_MONTHS[range]);
 }
 
 // Rebase multiple { date, value } series onto a common date grid starting at 100.
@@ -55,7 +42,12 @@ export function rebaseSeries(items, range = '1y') {
     .sort()
     .at(-1);
 
-  const startDate = rangeStart && rangeStart > firstOverlap ? rangeStart : firstOverlap;
+  // Start at the last price on or before the range start, the same base as oneYearReturn.
+  const baseDate = validItems
+    .flatMap((item) => item.points.findLast((point) => point.date <= rangeStart)?.date ?? [])
+    .sort()
+    .at(-1);
+  const startDate = baseDate && baseDate > firstOverlap ? baseDate : firstOverlap;
   const dateSet = new Set();
 
   for (const item of validItems) {

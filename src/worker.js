@@ -2,8 +2,8 @@ import { workerErrors } from './lib/worker-errors.js';
 
 // Does three jobs; everything else is a static asset (see `runWorkerFirst` in cloudflare.config.ts).
 // 1. Sends a first-time visitor of "/" to the English page when Cloudflare says they are outside Indonesia.
-// 2. Sends an old stock code (page, API JSON, or CSV path) to the current code with a 301. The map comes from
-//    /stock-codes.json, so the lookup needs no redirect line per code.
+// 2. Sends an old or lower-case stock code (page, API JSON, or CSV path) to the current code with a 301. The map of
+//    old codes comes from /stock-codes.json, so the lookup needs no redirect line per code.
 // 3. Builds /csv/prices/<CODE>.csv on the fly from /api/stocks/<CODE>.json to stay under Cloudflare's file limit.
 
 const STOCK_PATH = /^\/(en\/)?saham\/([A-Za-z0-9_-]+)\/?$/;
@@ -138,10 +138,10 @@ function redirectTo(location) {
 }
 
 async function redirectOldCode(request, env, url, code, target) {
-  const current = await currentCode(env, request, code);
+  const wanted = (await currentCode(env, request, code)) ?? code.toUpperCase();
 
-  if (current && current.toUpperCase() !== code.toUpperCase()) {
-    return redirectTo(`${target(current)}${url.search}`);
+  if (wanted !== code) {
+    return redirectTo(`${target(wanted)}${url.search}`);
   }
 
   return withCors(await env.ASSETS.fetch(request), request.method);
@@ -178,14 +178,14 @@ function csvResponse(rows, columns, method = 'GET') {
 
 async function serveStockCsv(request, env, url, datasetName, code) {
   const upper = code.toUpperCase();
-  const current = await currentCode(env, request, upper);
+  const wanted = (await currentCode(env, request, upper)) ?? upper;
 
-  if (current && current.toUpperCase() !== upper) {
-    return redirectTo(`/csv/${datasetName}/${current}.csv${url.search}`);
+  // A lower-case code gets its file directly, because a script may not follow a redirect.
+  if (wanted !== upper) {
+    return redirectTo(`/csv/${datasetName}/${wanted}.csv${url.search}`);
   }
 
-  const resolvedCode = current?.toUpperCase() ?? upper;
-  const asset = await env.ASSETS.fetch(new URL(`/api/stocks/${resolvedCode}.json`, request.url));
+  const asset = await env.ASSETS.fetch(new URL(`/api/stocks/${upper}.json`, request.url));
 
   if (asset.status === 404) {
     return withCors(new Response('Not found', { status: 404 }), request.method);

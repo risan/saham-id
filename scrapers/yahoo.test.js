@@ -99,3 +99,31 @@ test('storeChart writes the three files and a bad answer leaves them unchanged',
     await fs.rm(dir, { recursive: true, force: true });
   }
 });
+
+test('noise in an adjusted close keeps the stored row, a real change replaces it', async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'yahoo-test-'));
+
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+
+  const file = path.join(dir, 'yahoo', 'prices', 'BBCA.csv');
+  const chart = (closes, adjusted) => ({
+    chart: {
+      result: [{
+        timestamp: closes.map((_, index) => Date.parse(`2026-01-0${index + 5}T02:00:00Z`) / 1000),
+        indicators: { quote: [{ close: closes }], adjclose: [{ adjclose: adjusted }] },
+      }],
+    },
+  });
+  const stored = async () => (await fs.readFile(file, 'utf8')).trim().split('\n').slice(1);
+
+  await storeChart(chart([1000, 1000, 1000], [900, 900, 900]), 'BBCA', dir);
+  // Noise, a new price, a new adjusted close (as after a dividend or split), and one more day.
+  await storeChart(chart([1000, 1001, 1000, 1000], [900.0005, 900.0005, 891, 1000]), 'BBCA', dir);
+
+  assert.deepEqual(await stored(), [
+    '2026-01-05,,,,1000,900,',
+    '2026-01-06,,,,1001,900.0005,',
+    '2026-01-07,,,,1000,891,',
+    '2026-01-08,,,,1000,1000,',
+  ]);
+});
