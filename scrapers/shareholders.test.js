@@ -40,9 +40,17 @@ test('parseDividends extracts official IDX cash dividends', () => {
 
 test('mergeSnapshots replaces the same date and adds a new date', () => {
   const stored = [['2026-12-01', 'A', '1', '1', 'IDX'], ['2026-12-20', 'A', '1', '1', 'IDX'], ['2026-12-20', 'B', '2', '2', 'IDX']];
-  const merged = mergeSnapshots(stored, [['2026-12-20', 'C', '3', '3', 'IDX'], ['2027-01-05', 'C', '3', '3', 'IDX']]);
+  const merged = mergeSnapshots(stored, [['2026-12-20', 'C', '3', '3', 'IDX'], ['2027-01-05', 'D', '3', '3', 'IDX']]);
 
-  assert.deepEqual(merged.map((row) => `${row[0]} ${row[1]}`), ['2026-12-01 A', '2026-12-20 C', '2027-01-05 C']);
+  assert.deepEqual(merged.map((row) => `${row[0]} ${row[1]}`), ['2026-12-01 A', '2026-12-20 C', '2027-01-05 D']);
+});
+
+test('mergeSnapshots leaves out a snapshot that changes nothing', () => {
+  const row = (date, shares, source = 'IDX') => [date, 'Public', shares, '1', source];
+  const stored = [row('2026-12-01', '5'), row('2026-12-07', '5', 'BCA 9M26')];
+
+  assert.deepEqual(mergeSnapshots(stored, [row('2026-12-08', '5')]), stored);
+  assert.deepEqual(mergeSnapshots(stored, [row('2026-12-08', '6')]), [...stored, row('2026-12-08', '6')]);
 });
 
 test('mergeSnapshots preserves another source on the same snapshot date', () => {

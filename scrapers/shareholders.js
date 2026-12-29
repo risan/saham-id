@@ -68,11 +68,24 @@ export const parseDividends = (text) => {
 };
 
 // A new source/date pair replaces only the matching stored pair; other sources and dates stay.
+// Only changes are kept: a snapshot with the same figures as the one before it from its source is left out.
 export const mergeSnapshots = (storedRows, newRows) => {
   const newSnapshots = new Set(newRows.map((row) => `${row[0]}:${row[4]}`));
   const kept = storedRows.filter((row) => !newSnapshots.has(`${row[0]}:${row[4]}`));
+  const rows = [...kept, ...newRows].sort((a, b) => a[0].localeCompare(b[0]));
+  const latestBySource = new Map();
 
-  return [...kept, ...newRows].sort((a, b) => a[0].localeCompare(b[0]));
+  return [...Map.groupBy(rows, (row) => `${row[0]}:${row[4]}`).values()]
+    .filter((snapshot) => {
+      const source = snapshot[0][4];
+      const figures = JSON.stringify(snapshot.map((row) => row.slice(1)).sort());
+      const changed = latestBySource.get(source) !== figures;
+
+      latestBySource.set(source, figures);
+
+      return changed;
+    })
+    .flat();
 };
 
 export const scrapeCode = async ({ code, fetchText, dir, dividendsDir, date }) => {

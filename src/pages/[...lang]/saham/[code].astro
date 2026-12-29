@@ -125,8 +125,11 @@ const financialRows = [...stock.financials]
   ]);
 const latestOwnership = stock.investor_types.at(-1) ?? null;
 const ownershipGrandTotal = latestOwnership ? latestOwnership.local_total + latestOwnership.foreign_total : 0;
+// The rows are in date order, so the last date of a source wins.
+const latestHolderDates = new Map(stock.shareholders.map((row) => [row.source, row.date]));
+const holders = stock.shareholders.filter((row) => row.date === latestHolderDates.get(row.source));
 const aggregateHolderLabels = new Set(['masyarakat non warkat', 'masyarakat warkat', 'public', 'treasury stock']);
-const hasOnlyAggregateHolders = stock.shareholders.length > 0 && stock.shareholders.every((row) =>
+const hasOnlyAggregateHolders = holders.length > 0 && holders.every((row) =>
   aggregateHolderLabels.has(row.holder.trim().toLocaleLowerCase('id-ID')),
 );
 
@@ -327,7 +330,7 @@ const BCA_9M26_REPORT_URL = 'https://www.bca.co.id/-/media/Feature/Report/File/B
                 </tr>
               </thead>
               <tbody>
-                {[...stock.shareholders].reverse().map((row) => (
+                {[...holders].reverse().map((row) => (
                   <tr>
                     <td class="mono nowrap">{formatDate(row.date, locale)}</td>
                     <td>{row.holder}</td>
