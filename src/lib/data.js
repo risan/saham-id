@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { dedupeDividends, mergeAndAdjustHistory, oneYearReturn } from './history.js';
 import { computeRatios } from './ratios.js';
@@ -89,7 +89,8 @@ export function readIdxHistory(code) {
   return readTable(path.join(PRICES_DIR, `${code}.csv`))
     .map((row) => ({
       date: row.date,
-      open: toNumber(row.open),
+      // IDX sends 0 when it has no opening price.
+      open: toNumber(row.open) || null,
       high: toNumber(row.high),
       low: toNumber(row.low),
       close: toNumber(row.close),
@@ -296,10 +297,6 @@ export function latestDataDate() {
 
 export function oldCodes() {
   return readTable(CODES_FILE).filter((row) => row.code);
-}
-
-export function priceFileCount() {
-  return existsSync(PRICES_DIR) ? readdirSync(PRICES_DIR).length : 0;
 }
 
 export function readIndexHistory(id) {

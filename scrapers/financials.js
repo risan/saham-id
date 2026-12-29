@@ -33,6 +33,11 @@ const PERIODS = [
 ];
 const REVENUE_CONCEPTS = ['SalesAndRevenue', 'Revenue', 'RevenueFromContractsWithCustomers', 'RevenueFromInsurancePremiums', 'InterestIncome'];
 const EPS_CONCEPTS = ['BasicEarningsLossPerShareFromContinuingOperations', 'BasicEarningsLossPerShare'];
+// revenue, net_profit, total_assets, total_liabilities, total_equity
+const MONEY_COLUMNS = [3, 4, 5, 6, 7];
+const UNIT_TOLERANCE = 1.5;
+// Total assets that a listed company can have. Figures outside are in a wrong unit.
+const ASSET_RANGE = { IDR: [1e9, 1e17], USD: [1e5, 1e13] };
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 
 const fetcher = createTextFetcher({ headers: { 'User-Agent': USER_AGENT }, timeoutMs: 30000, delayMs: DELAY_MS });
@@ -299,6 +304,46 @@ export const fetchBulkList = async (year, periode, fetchText = fetcher.fetchText
   }
 };
 
+const isAbout = (value, target) => value / target <= UNIT_TOLERANCE && value / target >= 1 / UNIT_TOLERANCE;
+
+// The middle one by total assets of the reports with possible figures. A company can have more reports with a wrong
+// unit than with a right one.
+const middleReport = (rows) => {
+  const sized = rows
+    .filter((row) => Number(row[5]) >= ASSET_RANGE[row[2]]?.[0] && Number(row[5]) <= ASSET_RANGE[row[2]][1])
+    .sort((a, b) => Number(a[5]) - Number(b[5]));
+
+  return sized[Math.floor(sized.length / 2)];
+};
+
+// Some filings name the wrong currency or unit. Similar figures under another currency are a wrong currency,
+// because rupiah figures are thousands of times larger. Total assets that are off by about a power of 1,000 are
+// a wrong unit; any other jump can be real.
+export const fixReportUnits = (rows) => {
+  const typical = middleReport(rows);
+  const relabelled = rows.map((row) => (
+    typical && row[2] !== typical[2] && [row[2], typical[2]].includes('IDR') && isAbout(Number(row[5]), Number(typical[5]))
+      ? row.with(2, typical[2])
+      : row
+  ));
+
+  return relabelled.map((row) => {
+    const ratio = Number(row[5]) / Number(middleReport(relabelled.filter((other) => other[2] === row[2]))?.[5]);
+    const steps = Math.round(Math.log(ratio) / Math.log(1000));
+
+    if (!steps || !isAbout(ratio, 1000 ** steps)) {
+      return row;
+    }
+
+    // Dividing by a whole number is exact, multiplying by 0.000001 is not.
+    const rescale = (value) => (steps > 0 ? value / 1000 ** steps : value * 1000 ** -steps);
+
+    return row.map((value, column) => (
+      MONEY_COLUMNS.includes(column) && value !== '' ? String(Number(rescale(Number(value)).toFixed(4))) : value
+    ));
+  });
+};
+
 const scrapeCodeGroup = async ({ code, items, outDir, force }) => {
   const file = path.join(outDir, `${code}.csv`);
   const stored = await readCsvRows(file);
@@ -323,7 +368,16 @@ const scrapeCodeGroup = async ({ code, items, outDir, force }) => {
     return 0;
   }
 
-  await writeFileAtomic(file, toCsv(HEADER, mergeRowsByDate(stored, fresh)));
+  const merged = mergeRowsByDate(stored, fresh);
+  const fixed = fixReportUnits(merged);
+
+  fixed.forEach((row, index) => {
+    if (row.join() !== merged[index].join()) {
+      console.warn(`${code} ${row[0]}: corrected the currency or unit of the filing`);
+    }
+  });
+
+  await writeFileAtomic(file, toCsv(HEADER, fixed));
 
   return fresh.length;
 };

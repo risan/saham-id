@@ -151,3 +151,15 @@ test('applyBackwardAdjustments scales Yahoo split-adjusted dividend before split
   // Raw 30000 - 500 = 29500, so adj_close on 2021-04-01 and 2021-04-05 should match identically.
   assert.equal(merged[0].adj_close, merged[1].adj_close);
 });
+
+test('dedupeDividends counts a payment once when the sources date it some days apart', () => {
+  const dividend = (ex_date, amount, source) => ({ ex_date, amount, currency: 'IDR', source });
+  const deduped = dedupeDividends([
+    dividend('2026-07-07', 25.6457, 'yahoo'),
+    dividend('2026-07-09', 26, 'idx'),
+    dividend('2026-07-12', 12, 'yahoo'),
+    dividend('2026-08-07', 26, 'yahoo'),
+  ]);
+
+  assert.deepEqual(deduped.map((row) => row.ex_date), ['2026-07-09', '2026-07-12', '2026-08-07']);
+});

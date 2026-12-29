@@ -43,10 +43,10 @@ The live site serves the API and ZIP routes described below.
 | `data/corporate-actions/` | Cash dividends (`dividends/<CODE>.csv`) and stock splits (`splits/<CODE>.csv`) from IDX and Yahoo Finance | Daily or weekly when authorized source fetching is enabled |
 | `data/indices/` | Daily closing levels for IDX indices (`ihsg`, `lq45`, `idx30`, sector and ESG indices), with metadata in `indices.json` | Daily when authorized source fetching is enabled |
 | `data/financials/<CODE>.csv` | Quarterly (YTD cumulative) and annual financial report figures parsed from IDX filings (revenue, net profit, assets, liabilities, equity, EPS) | Saturdays when authorized source fetching is enabled |
-| `data/shareholders/<CODE>.csv` | IDX company-profile ownership rows. The sampled large-cap profiles provide aggregate public-float rows rather than named major holders. IDX provides no publication date, so the CSV date is the fetch date. | Sundays and the 1st–10th of each month when authorized source fetching is enabled |
+| `data/shareholders/<CODE>.csv` | IDX company-profile ownership rows. The sampled large-cap profiles provide aggregate public-float rows rather than named major holders. A new snapshot is stored only when the figures change. IDX provides no publication date, so the CSV date is the day the figures were first fetched. | Sundays and the 1st–10th of each month when authorized source fetching is enabled |
 | `data/shareholders/investor-types/<CODE>.csv` | Monthly KSEI scripless share counts by local and foreign investor type; these are aggregate categories, not named holders | Sundays and the 1st–10th of each month when authorized source fetching is enabled |
 
-The [BBCA shareholder CSV](data/shareholders/BBCA.csv) also contains a separate BCA issuer snapshot dated `2026-09-30` from the [BCA 9M26 corporate presentation](https://www.bca.co.id/-/media/Feature/Report/File/Berita-Investor/2026/20261027-9m26-corporate-presentation.pdf), published `2026-10-27`. Its stored source label is `BCA 9M26`. The IDX public-float row in the same CSV uses its fetch date because the IDX profile response has no publication date. This BCA snapshot applies to BBCA only and does not establish named-holder coverage for other shares.
+The [BBCA shareholder CSV](data/shareholders/BBCA.csv) also contains a separate BCA issuer snapshot dated `2026-09-30` from the [BCA 9M26 corporate presentation](https://www.bca.co.id/-/media/Feature/Report/File/Berita-Investor/2026/20261027-9m26-corporate-presentation.pdf), published `2026-10-27`. Its stored source label is `BCA 9M26`. The IDX public-float row in the same CSV uses the day it was first fetched because the IDX profile response has no publication date. This BCA snapshot applies to BBCA only and does not establish named-holder coverage for other shares.
 
 ## API Reference
 
@@ -69,6 +69,8 @@ The live site serves these routes at `saham.risanb.com`:
 | `GET /stock-codes.json` | Map of old stock codes to current codes for `301` redirects |
 
 **Conventions:** returns and ratios are decimals (`0.05` = 5%), dates are ISO `YYYY-MM-DD`, missing values are `null` or `[]`, and keys use `snake_case`.
+
+`eps_ttm` is the net profit of the last four quarters divided by the listed shares, in the currency of the financial reports (USD for some companies). `pe_ratio` is the market value divided by that profit; it is `null` for a loss or for reports in another currency than IDR. Stock codes in addresses are upper case, and a lower-case code redirects with a `301`.
 
 Routes under `/api/`, `/csv/`, and `/stock-codes.json` support `GET`, `HEAD`, and `OPTIONS`. All responses, including errors, include `Access-Control-Allow-Origin: *`. Preflights declare the supported methods and requested headers. `HEAD` responses have no body.
 

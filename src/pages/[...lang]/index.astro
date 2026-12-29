@@ -11,7 +11,10 @@ import * as m from '../../paraglide/messages.js';
 export const getStaticPaths = () => localePaths();
 
 const locale = Astro.currentLocale ?? 'id';
-const stocks = allStocks().map(stockSummary);
+// The grid does not use these, so they stay out of the page.
+const stocks = allStocks()
+  .map(stockSummary)
+  .map(({ adj_close: _a, listed_shares: _s, listing_date: _l, delisting_date: _d, website: _w, ...stock }) => stock);
 // With every column, the table needs this width. StockGrid.vue has the same widths in its styles.
 const WIDE = 1360;
 // The id, the label, the kind, and whether the table shows it: always, from a width in pixels, or only on request.

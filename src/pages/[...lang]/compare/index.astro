@@ -43,6 +43,7 @@ const pageData = {
     maxNotice: m.compare_max_notice({ max: MAX_COMPARE_ITEMS }),
     empty: m.compare_empty(),
     loading: m.compare_loading(),
+    failed: m.compare_load_failed(),
     stockKind: m.compare_kind_stock(),
     indexKind: m.compare_kind_index(),
     search: m.compare_picker_label(),
@@ -377,7 +378,20 @@ const pageData = {
       emptyEl.textContent = config.labels.loading;
       emptyEl.hidden = false;
 
-      const loaded = await Promise.all(resolved.map(loadSeries));
+      let loaded;
+
+      try {
+        loaded = await Promise.all(resolved.map(loadSeries));
+      } catch (error) {
+        if (version === renderVersion) {
+          emptyEl.textContent = config.labels.failed;
+          chartSection.hidden = true;
+          tableSection.hidden = true;
+        }
+
+        // Thrown on, so that the error tracker still gets it.
+        throw error;
+      }
 
       if (version !== renderVersion) {
         return;

@@ -1,3 +1,5 @@
+import { subtractCalendarMonths } from './sparkline.js';
+
 const round = (value, digits = 4) => Number(value.toFixed(digits));
 
 const scalePrice = (value, factor) => (value === null || value === undefined ? null : round(value * factor, 4));
@@ -15,7 +17,15 @@ const normalizeSplits = (splits) => (splits ?? [])
     && Number.isFinite(split.denominator) && split.denominator > 0)
   .sort((a, b) => a.date.localeCompare(b.date));
 
-// Deduplicate dividends by ex_date, preferring official IDX entries over Yahoo when both exist.
+// IDX and Yahoo can date one payment some days apart.
+const SAME_DIVIDEND_DAYS = 7;
+const SAME_DIVIDEND_AMOUNT = 0.05;
+
+const isSameDividend = (a, b) => a.currency === b.currency
+  && Math.abs(Date.parse(a.ex_date) - Date.parse(b.ex_date)) <= SAME_DIVIDEND_DAYS * 86_400_000
+  && Math.abs(a.amount / b.amount - 1) <= SAME_DIVIDEND_AMOUNT;
+
+// Deduplicate dividends, preferring official IDX entries over Yahoo when both list a payment.
 export function dedupeDividends(dividends) {
   const byDate = new Map();
 
@@ -35,7 +45,11 @@ export function dedupeDividends(dividends) {
     }
   }
 
-  return [...byDate.values()].sort((a, b) => a.ex_date.localeCompare(b.ex_date));
+  const official = [...byDate.values()].filter((div) => div.source === 'idx');
+
+  return [...byDate.values()]
+    .filter((div) => div.source === 'idx' || !official.some((other) => isSameDividend(div, other)))
+    .sort((a, b) => a.ex_date.localeCompare(b.ex_date));
 }
 
 function splitFactorAfter(splits, isoDate) {
@@ -207,11 +221,7 @@ export function oneYearReturn(history) {
     return null;
   }
 
-  const target = new Date(`${last.date}T00:00:00Z`);
-
-  target.setUTCFullYear(target.getUTCFullYear() - 1);
-
-  const targetDate = target.toISOString().slice(0, 10);
+  const targetDate = subtractCalendarMonths(last.date, 12);
   const firstDate = history[0]?.date;
 
   if (!firstDate || firstDate > targetDate) {

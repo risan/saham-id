@@ -16,7 +16,7 @@ test('renamed shares retain old datasets in one canonical record and redirect ev
     'data/stock-codes.csv': 'code,first_published,current_code\nOLD,2020-01-01,MIDDLE\nMIDDLE,2021-01-01,NEW\nNEW,2022-01-01,NEW\n',
     'data/idx/prices/OLD.csv': 'date,close,volume\n2020-01-02,10,100\n2021-01-04,11,100\n',
     'data/idx/prices/MIDDLE.csv': 'date,close,volume\n2021-01-04,12,100\n',
-    'data/idx/prices/NEW.csv': 'date,close,volume\n2021-01-04,13,100\n2022-01-03,14,100\n',
+    'data/idx/prices/NEW.csv': 'date,open,close,volume\n2021-01-04,0,13,100\n2022-01-03,15,14,100\n',
     'data/corporate-actions/dividends/OLD.csv': 'ex_date,amount,currency,source\n2021-01-04,1,IDR,idx\n',
     'data/corporate-actions/dividends/NEW.csv': 'ex_date,amount,currency,source\n2021-01-04,2,IDR,idx\n',
     'data/financials/OLD.csv': 'period_end,period,currency,net_profit,total_equity\n2020-12-31,FY,IDR,100,1000\n',
@@ -56,6 +56,7 @@ test('renamed shares retain old datasets in one canonical record and redirect ev
     ['2020-01-02', 10], ['2021-01-04', 13], ['2022-01-03', 14],
   ]);
   assert.equal(stocks[0].dividends[0].amount, 2);
+  assert.deepEqual(stocks[0].history.map((row) => row.open), [null, null, 15]);
   assert.equal(stocks[0].history[0].adj_close, 8);
   assert.equal(stocks[0].financials[0].net_profit, 100);
   assert.equal(stocks[0].investor_types[0].local_total, 100);
