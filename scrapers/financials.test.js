@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { fetchBulkList, parseReport, pickAttachments, rowsFromList, scrapeBulk, scrapeCodesExplicit, shouldSkipZip } from './financials.js';
+import { fetchBulkList, fixReportUnits, parseReport, pickAttachments, rowsFromList, scrapeBulk, scrapeCodesExplicit, shouldSkipZip } from './financials.js';
 import { readCsvRows } from './lib.js';
 
 const fixture = (name) => fs.readFile(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
@@ -432,4 +432,71 @@ test('rowsFromList records a missing-currency gap and preserves prior verified f
   } finally {
     console.warn = previousWarn;
   }
+});
+
+const storedReport = (period_end, currency, assets, profit) => [
+  period_end, 'Q1', currency, '', profit, assets, '', '', '128', '2026-01-27', 'https://example.test/a.zip',
+];
+const corrected = (rows) => fixReportUnits(rows).map((row) => [row[2], row[4], row[5]]);
+
+test('a filing that says "In Million" but has scale 0 gets the unit of the other reports', () => {
+  const filing = parseReport([{ name: 'a.html', text: `
+    <ix:nonNumeric name="idx-dei:DescriptionOfPresentationCurrency">Rupiah / IDR</ix:nonNumeric>
+    <ix:nonNumeric name="idx-dei:LevelOfRoundingUsedInFinancialStatements">Jutaan / In Million</ix:nonNumeric>
+    <ix:nonFraction name="idx-cor:Assets" contextRef="CurrentYearInstant" unitRef="IDR" scale="0">246,315,831</ix:nonFraction>
+  ` }]);
+  const rows = [
+    storedReport('2025-09-30', 'IDR', '234498987000000', '1473596000000'),
+    storedReport('2025-12-31', 'IDR', '245848165000000', '505557000000'),
+    storedReport('2026-09-30', 'IDR', filing.totalAssets, '1992666'),
+  ];
+
+  assert.deepEqual(corrected(rows)[2], ['IDR', '1992666000000', '246315831000000']);
+  assert.equal(fixReportUnits(rows)[2][8], '128');
+});
+
+test('one report with the full figures corrects the others, also when they are the majority', () => {
+  const rows = [
+    storedReport('2025-12-31', 'IDR', '6583274', '392267'),
+    storedReport('2026-03-31', 'IDR', '6888950', '116660'),
+    storedReport('2026-09-30', 'IDR', '7022174000000', '333785000000'),
+  ];
+
+  assert.deepEqual(corrected(rows).map((row) => row[2]), ['6583274000000', '6888950000000', '7022174000000']);
+});
+
+test('figures a power of 1,000 too large are scaled down', () => {
+  const rows = [
+    storedReport('2026-03-31', 'IDR', '505389221144', '-9292685688'),
+    storedReport('2026-06-30', 'IDR', '546198009720000000000', '-11200839610000000000'),
+    storedReport('2026-09-30', 'IDR', '646037080372', '-3394803321'),
+  ];
+
+  assert.deepEqual(corrected(rows)[1], ['IDR', '-11200839610', '546198009720']);
+});
+
+test('dollar figures that are tagged as rupiah keep the dollar', () => {
+  const rows = [
+    storedReport('2026-03-31', 'USD', '1061191908', '29793303'),
+    storedReport('2026-06-30', 'USD', '1074611806', '80251426'),
+    storedReport('2026-09-30', 'IDR', '1171612392', '108936995'),
+  ];
+
+  assert.deepEqual(corrected(rows)[2], ['USD', '108936995', '1171612392']);
+});
+
+test('large real moves and a real change of currency stay', () => {
+  const growth = [
+    storedReport('2025-09-30', 'IDR', '2505197586', '1'),
+    storedReport('2025-12-31', 'IDR', '826092463881', '2'),
+    storedReport('2026-03-31', 'IDR', '826092545245', '3'),
+  ];
+  const otherCurrency = [
+    storedReport('2025-09-30', 'USD', '316000000', '1'),
+    storedReport('2025-12-31', 'USD', '316553229', '2'),
+    storedReport('2026-03-31', 'IDR', '6874784264025', '3'),
+  ];
+
+  assert.deepEqual(fixReportUnits(growth), growth);
+  assert.deepEqual(fixReportUnits(otherCurrency), otherCurrency);
 });
