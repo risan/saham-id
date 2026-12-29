@@ -185,9 +185,11 @@ test('dedupeDividends matches payments seven days apart, and not eight', () => {
   assert.equal(count('2026-07-09'), 2);
 });
 
-const adjustedCloses = (rows, splits = []) => mergeAndAdjustHistory({
+const adjustedCloses = (rows, { splits = [], tradingDays = rows.map(([date]) => date), yahooRows = [] } = {}) => mergeAndAdjustHistory({
   idxRows: rows.map(([date, close, previous]) => ({ date, close, previous })),
+  yahooRows,
   splits,
+  tradingDays,
 }).map((row) => row.adj_close);
 
 test('a rights issue lowers the older prices by the reference price of the exchange', () => {
@@ -202,10 +204,29 @@ test('a stored split counts once, with its exact ratio, also when its date is so
   const rows = [['2022-01-28', 1375, 1375], ['2022-01-31', 915, 915], ['2022-02-02', 920, 915]];
 
   for (const date of ['2022-01-31', '2022-02-02']) {
-    assert.deepEqual(adjustedCloses(rows, [{ date, numerator: 3, denominator: 2 }]), [916.6667, 915, 920]);
+    assert.deepEqual(adjustedCloses(rows, { splits: [{ date, numerator: 3, denominator: 2 }] }), [916.6667, 915, 920]);
   }
 });
 
 test('a higher reference price without a split does not change the older prices', () => {
   assert.deepEqual(adjustedCloses([['2024-12-27', 3350, 3350], ['2024-12-30', 4640, 4640]]), [3350, 4640]);
+});
+
+test('a split explains only one of two events that are close together', () => {
+  const rows = [['2026-01-05', 2000, 2000], ['2026-01-06', 1000, 1000], ['2026-01-07', 520, 520]];
+
+  assert.deepEqual(adjustedCloses(rows, { splits: [{ date: '2026-01-06', numerator: 2, denominator: 1 }] }), [520, 520, 520]);
+});
+
+test('a missing trading day does not count as a rights issue', () => {
+  const rows = [['2026-01-07', 8150, 8000], ['2026-01-09', 8125, 8050]];
+
+  assert.deepEqual(adjustedCloses(rows, { tradingDays: ['2026-01-07', '2026-01-08', '2026-01-09'] }), [8150, 8125]);
+});
+
+test('older Yahoo prices join at the first reference price when no day is in both sources', () => {
+  // Yahoo has the price of today for a share that later lost half of its price to a rights issue.
+  const yahooRows = [{ date: '2019-12-27', close: 1400 }, { date: '2019-12-30', close: 1500, adj_close: 1500 }];
+
+  assert.deepEqual(adjustedCloses([['2020-01-02', 3000, 3000], ['2020-01-03', 1600, 1500]], { yahooRows }), [1400, 1500, 1500, 1600]);
 });

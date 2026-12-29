@@ -73,38 +73,61 @@ function splitFactorAfter(splits, isoDate) {
 const SAME_SPLIT_DAYS = 7;
 const SAME_SPLIT_RATIO = 0.05;
 
+const isSplitOf = (split, row, ratio) => Math.abs(Date.parse(split.date) - Date.parse(row.date)) <= SAME_SPLIT_DAYS * 86_400_000
+  && Math.abs((ratio * split.numerator) / split.denominator - 1) <= SAME_SPLIT_RATIO;
+
 // The exchange sets a new reference price (`previous`) on the first day without a right, split, or bonus share. The
 // factor for older prices is that price over the last close, or the exact ratio of the split that explains it.
-function exchangeAdjustment(previousRow, row, splits) {
-  const ratio = row.previous > 0 && previousRow.close > 0 ? row.previous / previousRow.close : 1;
+// `tradingDays` tells whether a day is missing between two rows, because then `previous` is the close of that day.
+function exchangeAdjustments(rows, splits, tradingDays) {
+  const dayNumbers = new Map(tradingDays.map((date, index) => [date, index]));
+  const events = rows.flatMap((row, index) => {
+    const last = rows[index - 1];
 
-  if (ratio === 1) {
-    return { factor: 1, split: null };
+    if (!(row.previous > 0 && last?.close > 0) || row.previous === last.close
+      || dayNumbers.get(row.date) - dayNumbers.get(last.date) !== 1) {
+      return [];
+    }
+
+    return [{ index, row, ratio: row.previous / last.close }];
+  });
+  const factors = new Map();
+  const appliedSplits = new Set();
+  const apply = ({ index, row, ratio }, candidates) => {
+    const split = candidates.find((candidate) => !appliedSplits.has(candidate) && isSplitOf(candidate, row, ratio));
+
+    if (split) {
+      factors.set(index, split.denominator / split.numerator);
+      appliedSplits.add(split);
+    }
+  };
+
+  // First the splits of the same day, so that another event some days off cannot take them.
+  for (const event of events) {
+    apply(event, splits.filter((split) => split.date === event.row.date));
   }
 
-  const split = splits.find((candidate) => (
-    Math.abs(Date.parse(candidate.date) - Date.parse(row.date)) <= SAME_SPLIT_DAYS * 86_400_000
-    && Math.abs((ratio * candidate.numerator) / candidate.denominator - 1) <= SAME_SPLIT_RATIO
-  ));
+  for (const event of events.filter(({ index }) => !factors.has(index))) {
+    apply(event, splits);
 
-  if (split) {
-    return { factor: split.denominator / split.numerator, split };
+    if (!factors.has(event.index)) {
+      // A right or a bonus share can only lower the price. MFIN has one higher reference price, without any such event.
+      factors.set(event.index, Math.min(event.ratio, 1));
+    }
   }
 
-  // A right or a bonus share can only lower the price. MFIN has one higher reference price, without any such event.
-  return { factor: Math.min(ratio, 1), split: null };
+  return { factors, appliedSplits };
 }
 
 // Compute backward-adjusted close for an IDX-ordered segment (oldest first).
 // Splits, rights issues, and IDR cash dividends between consecutive trading days modify the factor.
-function applyBackwardAdjustments(rows, splits, dividends) {
+function applyBackwardAdjustments(rows, splits, dividends, tradingDays) {
   if (rows.length === 0) {
     return;
   }
 
   const idrDividends = dividends.filter((div) => div.currency === 'IDR');
-  const adjustments = rows.map((row, index) => (index === 0 ? null : exchangeAdjustment(rows[index - 1], row, splits)));
-  const appliedSplits = new Set(adjustments.map((adjustment) => adjustment?.split));
+  const { factors, appliedSplits } = exchangeAdjustments(rows, splits, tradingDays);
   let factor = 1;
   let lastValidClose = null;
 
@@ -126,10 +149,10 @@ function applyBackwardAdjustments(rows, splits, dividends) {
     const prevDate = prev.date;
     const currDate = current.date;
 
-    factor *= adjustments[i].factor;
+    factor *= factors.get(i) ?? 1;
 
     for (const split of splits) {
-      if (split.date > prevDate && split.date <= currDate && !appliedSplits.has(split) && adjustments[i].factor === 1) {
+      if (split.date > prevDate && split.date <= currDate && !appliedSplits.has(split) && !factors.has(i)) {
         factor *= split.denominator / split.numerator;
       }
     }
@@ -150,7 +173,7 @@ function applyBackwardAdjustments(rows, splits, dividends) {
   }
 }
 
-export function mergeAndAdjustHistory({ idxRows = [], yahooRows = [], splits = [], dividends = [] }) {
+export function mergeAndAdjustHistory({ idxRows = [], yahooRows = [], splits = [], dividends = [], tradingDays = [] }) {
   const cleanSplits = normalizeSplits(splits);
   const cleanDivs = dedupeDividends(dividends, cleanSplits);
 
@@ -192,7 +215,7 @@ export function mergeAndAdjustHistory({ idxRows = [], yahooRows = [], splits = [
     }));
   }
 
-  applyBackwardAdjustments(sortedIdx, cleanSplits, cleanDivs);
+  applyBackwardAdjustments(sortedIdx, cleanSplits, cleanDivs, tradingDays);
 
   const firstIdxDate = sortedIdx[0].date;
   const postJoinSplitFactor = splitFactorAfter(cleanSplits, firstIdxDate);
@@ -212,15 +235,11 @@ export function mergeAndAdjustHistory({ idxRows = [], yahooRows = [], splits = [
     anchorScale = idxAtJoin.adj_close / yahooAtJoin.adj_close;
   } else {
     const lastPre = preJoinYahoo.at(-1);
+    const lastPrice = lastPre.adj_close ?? lastPre.close;
 
-    if (lastPre?.adj_close > 0 && idxAtJoin.adj_close > 0 && idxAtJoin.close > 0) {
-      const preRawClose = lastPre.close !== null ? lastPre.close * postJoinSplitFactor : null;
-
-      if (preRawClose && preRawClose > 0) {
-        const idxAdjustmentFactor = idxAtJoin.adj_close / idxAtJoin.close;
-
-        anchorScale = (preRawClose * idxAdjustmentFactor) / lastPre.adj_close;
-      }
+    // The first reference price of the exchange is the close of the day before, without any guess about what Yahoo adjusted.
+    if (lastPrice > 0 && idxAtJoin.previous > 0 && idxAtJoin.adj_close > 0) {
+      anchorScale = (idxAtJoin.previous * (idxAtJoin.adj_close / idxAtJoin.close)) / lastPrice;
     }
   }
 
@@ -233,9 +252,7 @@ export function mergeAndAdjustHistory({ idxRows = [], yahooRows = [], splits = [
       high: scalePrice(row.high, rawSplitFactor),
       low: scalePrice(row.low, rawSplitFactor),
       close: scalePrice(row.close, rawSplitFactor),
-      adj_close: row.adj_close !== null && row.adj_close !== undefined
-        ? round(row.adj_close * anchorScale, 4)
-        : scalePrice(row.close, rawSplitFactor),
+      adj_close: scalePrice(row.adj_close ?? row.close, anchorScale),
       change: null,
       volume: scaleVolume(row.volume, rawSplitFactor),
       value: null,
