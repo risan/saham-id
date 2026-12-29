@@ -117,7 +117,7 @@ export function readYahooHistory(code) {
 }
 
 export function readDividends(code) {
-  return dedupeDividends(readTable(path.join(DIVIDENDS_DIR, `${code}.csv`)));
+  return readTable(path.join(DIVIDENDS_DIR, `${code}.csv`));
 }
 
 export function readSplits(code) {
@@ -212,18 +212,40 @@ function readMerged(codes, read, key = (row) => row.date) {
   return [...rows.values()].sort((a, b) => key(a).localeCompare(key(b)));
 }
 
+// Some filings state EPS in another unit than the other figures. It is corrected only when that brings it close to
+// the profit per share. Other gaps, such as a factor of 100, stay as filed.
+export function fixEpsUnit(report, listedShares) {
+  const perShare = report.net_profit / listedShares;
+  const steps = Math.round(Math.log(Math.abs(report.eps / perShare)) / Math.log(1000));
+
+  if (!steps || !Number.isFinite(steps)) {
+    return report;
+  }
+
+  const eps = steps > 0 ? report.eps / 1000 ** steps : report.eps * 1000 ** -steps;
+  const ratio = Math.abs(eps / perShare);
+
+  return ratio >= 1 / 3 && ratio <= 3 ? { ...report, eps: Number(eps.toPrecision(12)) } : report;
+}
+
 function buildStock(row, codes = [row.code]) {
   const idxRows = readMerged(codes, readIdxHistory);
   const yahooRows = readMerged(codes, readYahooHistory);
-  const dividends = dedupeDividends([...codes].reverse().flatMap(readDividends));
   const splits = readMerged(codes, readSplits);
-  const financials = readMerged(codes, readFinancials, (report) => `${report.period_end}:${report.period}`);
+  const dividends = dedupeDividends([...codes].reverse().flatMap(readDividends), splits);
   const shareholders = readMerged(codes, readShareholders, (holder) => `${holder.date}:${holder.holder}`);
   const investorTypes = readMerged(codes, readInvestorTypes);
   const history = mergeAndAdjustHistory({ idxRows, yahooRows, splits, dividends });
   const lastIdx = idxRows.at(-1) ?? null;
   const last = history.at(-1) ?? null;
   const listedShares = toNumber(row.listed_shares) ?? lastIdx?.listed_shares ?? null;
+  const financials = readMerged(codes, readFinancials, (report) => `${report.period_end}:${report.period}`)
+    // The shares of that time, because a split or new shares change the count.
+    .map((report) => fixEpsUnit(
+      report,
+      idxRows.findLast((point) => point.date <= report.period_end && point.listed_shares > 0)?.listed_shares
+        ?? listedShares,
+    ));
   const close = lastIdx?.close ?? last?.close ?? null;
   const ratios = computeRatios({ financials, close, listedShares });
 
@@ -252,6 +274,7 @@ function buildStock(row, codes = [row.code]) {
     pb_ratio: ratios.pb_ratio,
     roe: ratios.roe,
     eps_ttm: ratios.eps_ttm,
+    eps_currency: ratios.eps_ttm === null ? null : ratios.currency,
     ratios,
     history: history.map(({ listed_shares: _shares, change: _change, ...point }) => point),
     dividends,
@@ -354,7 +377,7 @@ export function indexSummary(index) {
 export const CSV_COLUMNS = [
   'code', 'name', 'sector', 'sub_sector', 'board', 'status', 'last_date',
   'close', 'adj_close', 'change', 'volume', 'value', 'market_value',
-  'return_1y', 'pe_ratio', 'pb_ratio', 'roe', 'eps_ttm',
+  'return_1y', 'pe_ratio', 'pb_ratio', 'roe', 'eps_ttm', 'eps_currency',
 ];
 
 const csvCell = (value) => {

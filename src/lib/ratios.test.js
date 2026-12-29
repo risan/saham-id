@@ -34,21 +34,51 @@ test('computeRatios returns null for P/E and P/B when reporting currency is not 
   assert.equal(ratios.roe, 0.2);
 });
 
-test('computeRatios does not mix USD earnings with an IDR balance sheet and share price', () => {
-  const ratios = computeRatios({
-    financials: [
-      { period_end: '2024-12-31', period: 'FY', currency: 'IDR', net_profit: 100000, total_equity: 500000, eps: 2 },
-      { period_end: '2025-12-31', period: 'FY', currency: 'USD', net_profit: 100000, total_equity: '', eps: 0.1 },
-    ],
+test('computeRatios keeps the earnings of a new currency while the balance sheet is in the old one', () => {
+  const financials = [
+    { period_end: '2024-12-31', period: 'FY', currency: 'IDR', net_profit: 100000, total_equity: 500000 },
+    { period_end: '2025-12-31', period: 'FY', currency: 'USD', net_profit: 100000, total_equity: '' },
+  ];
+  const toUsd = computeRatios({ financials, close: 1500, listedShares: 1000 });
+
+  assert.equal(toUsd.currency, 'USD');
+  assert.equal(toUsd.eps_ttm, 100);
+  assert.equal(toUsd.pe_ratio, null);
+  assert.equal(toUsd.pb_ratio, 3);
+  assert.equal(toUsd.roe, null);
+
+  const toIdr = computeRatios({
+    financials: [{ ...financials[0], currency: 'USD' }, { ...financials[1], currency: 'IDR' }],
     close: 1500,
     listedShares: 1000,
   });
 
-  assert.equal(ratios.currency, 'IDR');
-  assert.equal(ratios.net_profit_ttm, null);
-  assert.equal(ratios.eps_ttm, null);
-  assert.equal(ratios.pe_ratio, null);
-  assert.equal(ratios.pb_ratio, 3);
+  assert.equal(toIdr.pe_ratio, 15);
+  assert.equal(toIdr.pb_ratio, null);
+  assert.equal(toIdr.roe, null);
+});
+
+const profits = (...reports) => computeRatios({
+  financials: reports.map(([period_end, period, net_profit]) => ({
+    period_end, period, currency: 'IDR', net_profit, total_equity: 9000,
+  })),
+  close: 100,
+  listedShares: 1000,
+});
+
+test('computeRatios has no TTM figures without the same quarter one year earlier', () => {
+  // AMIN changed its year end: the Q3 of a year ago ended in another month.
+  const otherMonth = profits(['2025-10-31', 'Q3', 200], ['2026-01-31', 'FY', 250], ['2026-09-30', 'Q3', 280]);
+  // SUPA has no quarters of last year, so last year's total is not the last four quarters.
+  const noQuarter = profits(['2025-12-31', 'FY', 99], ['2026-09-30', 'Q3', 299]);
+  const noYear = profits(['2025-09-30', 'Q3', 100], ['2026-09-30', 'Q3', 299]);
+
+  for (const ratios of [otherMonth, noQuarter, noYear]) {
+    assert.deepEqual([ratios.net_profit_ttm, ratios.eps_ttm, ratios.pe_ratio, ratios.roe], [null, null, null, null]);
+    assert.ok(ratios.pb_ratio > 0);
+  }
+
+  assert.equal(profits(['2025-09-28', 'Q3', 100], ['2025-12-31', 'FY', 150], ['2026-09-30', 'Q3', 299]).net_profit_ttm, 349);
 });
 
 test('computeRatios ignores the reported EPS, whose unit differs between filings', () => {

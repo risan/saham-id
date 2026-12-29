@@ -277,7 +277,10 @@ onUnmounted(() => {
 });
 
 function exportCsv() {
-  const keys = visible.value.map((col) => col.id).filter((key) => !['code', 'trend'].includes(key));
+  const keys = visible.value
+    .map((col) => col.id)
+    .filter((key) => !['code', 'trend'].includes(key))
+    .flatMap((key) => (key === 'eps_ttm' ? [key, 'eps_currency'] : [key]));
   const stocks = table.getPrePaginationRowModel().rows.map((row) => row.original);
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([rowsToCsv(stocks, ['code', 'name', ...keys])], { type: 'text/csv' }));
@@ -459,7 +462,10 @@ const isCompareDisabled = (code) => !selectedCodes.value.has(code) && selectedCo
                 <span v-else-if="kind === 'text'" class="cell-text" :title="stock[id]">{{
                   cellText(stock[id], kind, labels.locale)
                 }}</span>
-                <span v-else v-html="tightenSeparators(cellText(stock[id], kind, labels.locale))"></span>
+                <span
+                  v-else
+                  v-html="tightenSeparators(cellText(stock[id], kind, labels.locale, stock.eps_currency))"
+                ></span>
               </td>
             </tr>
             <tr v-if="!rows.length">

@@ -51,3 +51,11 @@ test('a new sector or board of the exchange comes after the known ones', () => {
     'Baru',
   ]);
 });
+
+test('EPS in dollars has its currency and enough digits, in rupiah two decimals', () => {
+  assert.equal(cellText(0.001185, 'eps', 'en', 'USD'), 'USD 0.001185');
+  assert.equal(cellText(-0.0003, 'eps', 'id', 'USD'), 'USD −0,0003');
+  assert.equal(cellText(151.128762, 'eps', 'en', 'IDR'), '151.13');
+  assert.equal(cellText(-91.877, 'eps', 'id', 'IDR'), '−91,88');
+  assert.equal(cellText(null, 'eps', 'en', null), '—');
+});

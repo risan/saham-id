@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { canonicalCode } from './data.js';
+import { canonicalCode, fixEpsUnit } from './data.js';
 
 test('renamed shares retain old datasets in one canonical record and redirect every old URL', async (t) => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'stock-rename-'));
@@ -14,12 +14,12 @@ test('renamed shares retain old datasets in one canonical record and redirect ev
   const files = {
     'data/idx/stocks.csv': 'code,name,status\nOLD,Company,delisted\nMIDDLE,Company,delisted\nNEW,Company,active\n',
     'data/stock-codes.csv': 'code,first_published,current_code\nOLD,2020-01-01,MIDDLE\nMIDDLE,2021-01-01,NEW\nNEW,2022-01-01,NEW\n',
-    'data/idx/prices/OLD.csv': 'date,close,volume\n2020-01-02,10,100\n2021-01-04,11,100\n',
+    'data/idx/prices/OLD.csv': 'date,close,volume,listed_shares\n2020-01-02,10,100,10\n2021-01-04,11,100,10\n',
     'data/idx/prices/MIDDLE.csv': 'date,close,volume\n2021-01-04,12,100\n',
-    'data/idx/prices/NEW.csv': 'date,open,close,volume\n2021-01-04,0,13,100\n2022-01-03,15,14,100\n',
+    'data/idx/prices/NEW.csv': 'date,open,close,volume,listed_shares\n2021-01-04,0,13,100,100000\n2022-01-03,15,14,100,100000\n',
     'data/corporate-actions/dividends/OLD.csv': 'ex_date,amount,currency,source\n2021-01-04,1,IDR,idx\n',
     'data/corporate-actions/dividends/NEW.csv': 'ex_date,amount,currency,source\n2021-01-04,2,IDR,idx\n',
-    'data/financials/OLD.csv': 'period_end,period,currency,net_profit,total_equity\n2020-12-31,FY,IDR,100,1000\n',
+    'data/financials/OLD.csv': 'period_end,period,currency,net_profit,total_equity,eps\n2020-12-31,FY,IDR,100,1000,0.01\n',
     'data/shareholders/investor-types/OLD.csv': 'date,local_total,foreign_total\n2020-12-31,100,200\n',
   };
 
@@ -57,8 +57,12 @@ test('renamed shares retain old datasets in one canonical record and redirect ev
   ]);
   assert.equal(stocks[0].dividends[0].amount, 2);
   assert.deepEqual(stocks[0].history.map((row) => row.open), [null, null, 15]);
+  // Only an old annual report, so EPS is that year's profit per share of today.
+  assert.deepEqual([stocks[0].eps_ttm, stocks[0].eps_currency], [0.001, 'IDR']);
   assert.equal(stocks[0].history[0].adj_close, 8);
   assert.equal(stocks[0].financials[0].net_profit, 100);
+  // Filed in thousands: 10 per share of the 10 shares of that time.
+  assert.equal(stocks[0].financials[0].eps, 10);
   assert.equal(stocks[0].investor_types[0].local_total, 100);
   assert.deepEqual(codes, { OLD: 'NEW', MIDDLE: 'NEW' });
   assert.deepEqual(redirects, [
@@ -71,4 +75,18 @@ test('alias cycles fail instead of publishing redirect loops', () => {
   assert.throws(() => canonicalCode('OLD', [
     { code: 'OLD', current_code: 'NEW' }, { code: 'NEW', current_code: 'OLD' },
   ]), /alias cycle/);
+});
+
+test('fixEpsUnit corrects an EPS that is off by a power of 1,000, and no other one', () => {
+  const eps = (value, net_profit, listedShares) => fixEpsUnit({ eps: value, net_profit }, listedShares).eps;
+
+  assert.equal(eps(0.1809, 110747285000, 612248000), 180.9);
+  assert.equal(eps(-480, -195000000, 407000000000), -0.00048);
+  assert.equal(eps(-0.00048, -195000000, 407000000000), -0.00048);
+  // A factor of 100 is not a unit of thousands, and neither is a 1:40 reverse split.
+  assert.equal(eps(0.0948, 9480, 1000), 0.0948);
+  assert.equal(eps(8, 1000000, 5000), 8);
+  assert.equal(eps(null, 1000000, 2000), null);
+  assert.equal(eps(5, null, 2000), 5);
+  assert.equal(eps(5, 0, 2000), 5);
 });

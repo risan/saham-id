@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { fetchBulkList, fixReportUnits, parseReport, pickAttachments, rowsFromList, scrapeBulk, scrapeCodesExplicit, shouldSkipZip } from './financials.js';
+import { fetchBulkList, mergeReports, parseReport, pickAttachments, rowsFromList, scrapeBulk, scrapeCodesExplicit, shouldSkipZip } from './financials.js';
 import { readCsvRows } from './lib.js';
 
 const fixture = (name) => fs.readFile(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
@@ -148,6 +148,16 @@ test('parseReport rescales EPS emitted with scale="0" in scaled millions/billion
   const bbri = parseReport([{ name: 'b.html', text: bbriHtml }]);
 
   assert.equal(bbri.eps, '271');
+});
+
+test('parseReport keeps a tiny dollar EPS as filed', () => {
+  const report = parseReport([{ name: 'a.html', text: `
+    <ix:nonNumeric name="idx-dei:DescriptionOfPresentationCurrency">Dollar Amerika / USD</ix:nonNumeric>
+    <ix:nonFraction name="idx-cor:Assets" contextRef="CurrentYearInstant" unitRef="USD" scale="6">7,281</ix:nonFraction>
+    <ix:nonFraction name="idx-cor:BasicEarningsLossPerShare" contextRef="CurrentYearDuration" unitRef="USDPerShares" scale="0" sign="-">0.00048</ix:nonFraction>
+  ` }]);
+
+  assert.equal(report.eps, '-0.0005');
 });
 
 test('shouldSkipZip skips rows with the same year, period, published date, and stored assets', () => {
@@ -434,69 +444,92 @@ test('rowsFromList records a missing-currency gap and preserves prior verified f
   }
 });
 
-const storedReport = (period_end, currency, assets, profit) => [
+const report = (period_end, currency, assets, profit) => [
   period_end, 'Q1', currency, '', profit, assets, '', '', '128', '2026-01-27', 'https://example.test/a.zip',
 ];
-const corrected = (rows) => fixReportUnits(rows).map((row) => [row[2], row[4], row[5]]);
+const figures = (rows) => rows.map((row) => [row[2], row[4], row[5]]);
+const merge = (stored, fresh) => {
+  const warnings = [];
+  const rows = mergeReports(stored, fresh, (message) => warnings.push(message));
 
-test('a filing that says "In Million" but has scale 0 gets the unit of the other reports', () => {
+  // Reading the same filings again changes nothing.
+  assert.deepEqual(mergeReports(rows, fresh, () => {}), rows);
+
+  return { rows, warnings };
+};
+
+const btpnStored = [
+  report('2025-09-30', 'IDR', '234498987000000', '1473596000000'),
+  report('2025-12-31', 'IDR', '245848165000000', '505557000000'),
+];
+
+test('a filing that says "In Million" but has scale 0 gets the unit of the stored reports', () => {
   const filing = parseReport([{ name: 'a.html', text: `
     <ix:nonNumeric name="idx-dei:DescriptionOfPresentationCurrency">Rupiah / IDR</ix:nonNumeric>
     <ix:nonNumeric name="idx-dei:LevelOfRoundingUsedInFinancialStatements">Jutaan / In Million</ix:nonNumeric>
     <ix:nonFraction name="idx-cor:Assets" contextRef="CurrentYearInstant" unitRef="IDR" scale="0">246,315,831</ix:nonFraction>
   ` }]);
-  const rows = [
-    storedReport('2025-09-30', 'IDR', '234498987000000', '1473596000000'),
-    storedReport('2025-12-31', 'IDR', '245848165000000', '505557000000'),
-    storedReport('2026-09-30', 'IDR', filing.totalAssets, '1992666'),
-  ];
+  const { rows } = merge(btpnStored, [report('2026-09-30', 'IDR', filing.totalAssets, '1992666')]);
 
-  assert.deepEqual(corrected(rows)[2], ['IDR', '1992666000000', '246315831000000']);
-  assert.equal(fixReportUnits(rows)[2][8], '128');
+  assert.deepEqual(figures(rows)[2], ['IDR', '1992666000000', '246315831000000']);
+  assert.deepEqual(rows.slice(0, 2), btpnStored);
+  assert.equal(rows[2][8], '128');
 });
 
-test('one report with the full figures corrects the others, also when they are the majority', () => {
-  const rows = [
-    storedReport('2025-12-31', 'IDR', '6583274', '392267'),
-    storedReport('2026-03-31', 'IDR', '6888950', '116660'),
-    storedReport('2026-09-30', 'IDR', '7022174000000', '333785000000'),
-  ];
+test('a partial revision does not scale a figure that it takes from the stored row again', () => {
+  const stored = [...btpnStored, report('2026-09-30', 'IDR', '246315831000000', '1992666000000')];
+  const { rows } = merge(stored, [report('2026-09-30', 'IDR', '246315831', '')]);
 
-  assert.deepEqual(corrected(rows).map((row) => row[2]), ['6583274000000', '6888950000000', '7022174000000']);
+  assert.deepEqual(rows, stored);
 });
 
-test('figures a power of 1,000 too large are scaled down', () => {
-  const rows = [
-    storedReport('2026-03-31', 'IDR', '505389221144', '-9292685688'),
-    storedReport('2026-06-30', 'IDR', '546198009720000000000', '-11200839610000000000'),
-    storedReport('2026-09-30', 'IDR', '646037080372', '-3394803321'),
-  ];
+test('a filing with three times the stored unit is scaled down and the stored reports stay', () => {
+  const stored = [report('2026-06-30', 'IDR', '546198009720', '-11200839610')];
+  const { rows } = merge(stored, [report('2026-09-30', 'IDR', '646037080372000', '-3394803321000')]);
 
-  assert.deepEqual(corrected(rows)[1], ['IDR', '-11200839610', '546198009720']);
+  assert.deepEqual(figures(rows), [['IDR', '-11200839610', '546198009720'], ['IDR', '-3394803321', '646037080372']]);
 });
 
-test('dollar figures that are tagged as rupiah keep the dollar', () => {
-  const rows = [
-    storedReport('2026-03-31', 'USD', '1061191908', '29793303'),
-    storedReport('2026-06-30', 'USD', '1074611806', '80251426'),
-    storedReport('2026-09-30', 'IDR', '1171612392', '108936995'),
-  ];
+test('dollar figures that are tagged as rupiah get the currency of the stored reports', () => {
+  const stored = [report('2026-06-30', 'USD', '1074611806', '80251426')];
+  const { rows } = merge(stored, [report('2026-09-30', 'IDR', '1171612392', '108936995')]);
 
-  assert.deepEqual(corrected(rows)[2], ['USD', '108936995', '1171612392']);
+  assert.deepEqual(figures(rows), [['USD', '80251426', '1074611806'], ['USD', '108936995', '1171612392']]);
+});
+
+test('a first scrape corrects only what three of its reports agree on', () => {
+  const two = [report('2026-06-30', 'IDR', '546198009720', '1'), report('2026-09-30', 'IDR', '646037080372000', '2')];
+  const arci = [report('2026-06-30', 'USD', '1074611806', '1'), report('2026-09-30', 'IDR', '1171612392', '2')];
+  const millions = report('2026-09-30', 'IDR', '246315831', '1992666');
+
+  for (const fresh of [two, arci]) {
+    assert.deepEqual(merge([], fresh).rows, fresh);
+  }
+
+  assert.match(merge([], two).warnings.join(), /looks wrong; kept as filed/);
+  assert.match(merge([], [millions]).warnings.join(), /looks wrong; kept as filed/);
+
+  const { rows } = merge([], [...btpnStored, report('2026-03-31', 'IDR', '240000000000000', '1'), millions]);
+
+  assert.deepEqual(figures(rows)[3], ['IDR', '1992666000000', '246315831000000']);
 });
 
 test('large real moves and a real change of currency stay', () => {
-  const growth = [
-    storedReport('2025-09-30', 'IDR', '2505197586', '1'),
-    storedReport('2025-12-31', 'IDR', '826092463881', '2'),
-    storedReport('2026-03-31', 'IDR', '826092545245', '3'),
-  ];
-  const otherCurrency = [
-    storedReport('2025-09-30', 'USD', '316000000', '1'),
-    storedReport('2025-12-31', 'USD', '316553229', '2'),
-    storedReport('2026-03-31', 'IDR', '6874784264025', '3'),
-  ];
+  const growth = [report('2025-12-31', 'IDR', '826092463881', '2')];
+  const dollars = [report('2025-12-31', 'USD', '316553229', '2')];
 
-  assert.deepEqual(fixReportUnits(growth), growth);
-  assert.deepEqual(fixReportUnits(otherCurrency), otherCurrency);
+  assert.deepEqual(figures(merge(growth, [report('2025-09-30', 'IDR', '2505197586', '1')]).rows)[0], ['IDR', '1', '2505197586']);
+  assert.deepEqual(
+    figures(merge(dollars, [report('2026-03-31', 'IDR', '6874784264025', '3')]).rows)[1],
+    ['IDR', '3', '6874784264025'],
+  );
+});
+
+test('a stored figure does not fill a gap of a report in another currency', () => {
+  const { rows } = merge(
+    [report('2026-03-31', 'USD', '316000000', '5000000')],
+    [report('2026-03-31', 'IDR', '6874784264025', '')],
+  );
+
+  assert.deepEqual(figures(rows), [['IDR', '', '6874784264025']]);
 });

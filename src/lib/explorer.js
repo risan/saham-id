@@ -1,5 +1,5 @@
 import Fuse from 'fuse.js';
-import { formatCompact, formatNumber, formatPercent } from './format.js';
+import { formatCompact, formatEps, formatNumber, formatPercent } from './format.js';
 
 export function createStockSearch(stocks) {
   const index = new Fuse(stocks, {
@@ -81,7 +81,7 @@ export function changeClass(value) {
 
 const withSign = (value, text) => (value < 0 ? text.replace('-', '−') : `${value > 0 ? '+' : ''}${text}`);
 
-export function cellText(value, kind, locale) {
+export function cellText(value, kind, locale, currency) {
   if (value === null || value === undefined || value === '') {
     return '—';
   }
@@ -96,6 +96,10 @@ export function cellText(value, kind, locale) {
 
   if (kind === 'percent') {
     return formatPercent(value, locale).replace('-', '−');
+  }
+
+  if (kind === 'eps') {
+    return formatEps(value, currency, locale).replace('-', '−');
   }
 
   if (kind === 'ratio') {

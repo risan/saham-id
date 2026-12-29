@@ -163,3 +163,24 @@ test('dedupeDividends counts a payment once when the sources date it some days a
 
   assert.deepEqual(deduped.map((row) => row.ex_date), ['2026-07-09', '2026-07-12', '2026-08-07']);
 });
+
+test('a dividend from before a split counts once, although Yahoo states it per share of today', () => {
+  const day = (date, close) => ({ date, open: close, high: close, low: close, close, volume: 1 });
+  const splits = [{ date: '2021-10-13', numerator: 5, denominator: 1 }];
+  const dividends = [
+    { ex_date: '2021-04-05', amount: 100, currency: 'IDR', source: 'yahoo' },
+    { ex_date: '2021-04-07', amount: 500, currency: 'IDR', source: 'idx' },
+  ];
+  const idxRows = [day('2021-04-01', 30000), day('2021-04-07', 29500), day('2021-10-12', 36600), day('2021-10-13', 7525)];
+
+  assert.deepEqual(dedupeDividends(dividends, splits).map((row) => row.source), ['idx']);
+  assert.equal(mergeAndAdjustHistory({ idxRows, splits, dividends }).at(0).adj_close, 5900);
+});
+
+test('dedupeDividends matches payments seven days apart, and not eight', () => {
+  const dividend = (ex_date, source) => ({ ex_date, amount: 10, currency: 'IDR', source });
+  const count = (date) => dedupeDividends([dividend('2026-07-01', 'idx'), dividend(date, 'yahoo')]).length;
+
+  assert.equal(count('2026-07-08'), 1);
+  assert.equal(count('2026-07-09'), 2);
+});
