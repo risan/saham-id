@@ -44,7 +44,7 @@ const olderPhones = {
 };
 
 export default defineConfig({
-  site: 'https://saham.risanb.com',
+  site: 'https://saham.datatins.com',
   output: 'static',
   build: { concurrency: 1 },
   integrations: [vue({ appEntrypoint: '/src/lib/vue-app.js' }), englishNotFoundPage, sourceMaps, sitemap],

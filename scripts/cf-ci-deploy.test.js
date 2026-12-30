@@ -15,7 +15,7 @@ async function makeProject(t, zones) {
   await writeFile(path.join(outputDir, 'worker.config.json'), JSON.stringify({
     name: 'saham-id',
     workersDev: false,
-    domains: ['saham.risanb.com'],
+    domains: ['saham.datatins.com'],
   }));
   await writeFile(path.join(cliDir, 'cf'), `#!/usr/bin/env node
 const fs = require('node:fs');
@@ -103,7 +103,7 @@ test('requires managed token and account selection before any cf call', async (t
 
 test('rejects a CI account that does not own the active production zone before deploy', async (t) => {
   const fixture = await makeProject(t, [
-    { name: 'risanb.com', status: 'active', account: { id: 'account-b' } },
+    { name: 'datatins.com', status: 'active', account: { id: 'account-b' } },
   ]);
 
   await assert.rejects(
@@ -115,7 +115,7 @@ test('rejects a CI account that does not own the active production zone before d
 
 test('checks zone ownership before invoking the project-local cf deploy command', async (t) => {
   const fixture = await makeProject(t, [
-    { name: 'risanb.com', status: 'active', account: { id: 'account-a' } },
+    { name: 'datatins.com', status: 'active', account: { id: 'account-a' } },
   ]);
 
   await deployFromWorkersBuilds(fixture.projectRoot, fixture.env);

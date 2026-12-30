@@ -6,7 +6,7 @@ export default defineConfig({
     name: 'saham-id',
     compatibilityDate: '2026-10-01',
     entrypoint: 'src/worker.js',
-    domains: ['saham.risanb.com'],
+    domains: ['saham.datatins.com'],
     workersDev: false,
     assets: {
       notFoundHandling: '404-page',

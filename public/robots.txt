@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://saham.risanb.com/sitemap.xml
+Sitemap: https://saham.datatins.com/sitemap.xml
