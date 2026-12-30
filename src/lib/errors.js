@@ -1,4 +1,4 @@
-import { captureException, init } from '../vendor/ooops/index.js';
+import { captureException, init } from '../vendor/pagepatrol/index.js';
 
 export const ORIGIN = 'https://saham.risanb.com';
 export const ENDPOINT = 'https://patrol.risanb.com/api/ingest';

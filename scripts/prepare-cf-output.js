@@ -2,7 +2,7 @@ import { cp, lstat, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/prom
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import cloudflareConfig from '../cloudflare.config.ts';
-import { buildRelease } from '../src/vendor/ooops/upload-maps.mjs';
+import { buildRelease } from '../src/vendor/pagepatrol/upload-maps.mjs';
 import { assertExpectedBuildOutput } from './cf-target.js';
 
 const BUILD_OUTPUT_VERSION = 'v1';

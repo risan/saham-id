@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import { defineConfig } from 'astro/config';
 import { sitemap } from './scripts/sitemap.js';
-import { publishMaps } from './src/vendor/ooops/upload-maps.mjs';
+import { publishMaps } from './src/vendor/pagepatrol/upload-maps.mjs';
 
 // Astro only writes the root 404 page as 404.html. Cloudflare serves the nearest 404.html up the path, so /en/ needs its own.
 const englishNotFoundPage = {
@@ -24,7 +24,11 @@ const englishNotFoundPage = {
 const sourceMaps = {
   name: 'source-maps',
   hooks: {
-    'astro:build:done': ({ dir }) => publishMaps(fileURLToPath(dir)),
+    // The upload token was made in Ooops!, which PagePatrol replaced, and the build secret keeps that name.
+    'astro:build:done': ({ dir }) =>
+      publishMaps(fileURLToPath(dir), {
+        env: { ...process.env, PAGEPATROL_UPLOAD_TOKEN: process.env.OOOPS_UPLOAD_TOKEN },
+      }),
   },
 };
 
