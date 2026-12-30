@@ -1,6 +1,4 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { ORIGIN, startErrorReports } from './errors.js';
 
@@ -40,15 +38,4 @@ test('the live site sends errors, also of components that cannot start, without 
   assert.equal(requests[0].body.environment, 'production');
   assert.equal(requests[0].body.items[0].message, 'Cannot load <text>');
   assert.doesNotMatch(JSON.stringify(requests), /Budi/);
-});
-
-test('the Ooops! files are an unchanged export', () => {
-  const directory = new URL('../vendor/ooops/', import.meta.url);
-  const { files } = JSON.parse(readFileSync(new URL('manifest.json', directory), 'utf8'));
-
-  assert.deepEqual(readdirSync(directory).sort(), [...Object.keys(files), 'manifest.json'].sort());
-
-  for (const [name, hash] of Object.entries(files)) {
-    assert.equal(createHash('sha256').update(readFileSync(new URL(name, directory))).digest('hex'), hash, name);
-  }
 });

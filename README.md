@@ -153,7 +153,7 @@ The build makes source maps, so that a report shows the original file and line. 
 
 Errors of the Worker go there too, from [`src/lib/worker-errors.js`](src/lib/worker-errors.js). Only the live Worker sends them, because `npm run cf:package` gives it a release only in a build of `main` in Workers Builds. After a deploy from your own computer they stop until the next such build.
 
-Do not edit `src/vendor/ooops`: a test compares it with its `manifest.json`. It is the error client of Ooops!, which PagePatrol continues, with the address of PagePatrol in `upload-maps.mjs`.
+Do not edit `src/vendor/pagepatrol`. To update it, run `npm run export -- https://patrol.risanb.com /path/to/saham-id/src/vendor/pagepatrol` in the folder `client` of PagePatrol.
 
 ## Sources & Credits
 

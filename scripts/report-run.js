@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ENDPOINT, KEY } from '../src/lib/errors.js';
-import { Client } from '../src/vendor/ooops/index.js';
+import { Client } from '../src/vendor/pagepatrol/index.js';
 
 // GitHub starts a scheduled run up to several hours late, so "every 24 hours" would give false alarms. With 36 hours, one
 // missed or failed day gives an email.

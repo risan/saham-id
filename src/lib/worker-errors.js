@@ -1,4 +1,4 @@
-import { workerClient } from '../vendor/ooops/worker.js';
+import { workerClient } from '../vendor/pagepatrol/worker.js';
 import { ENDPOINT, KEY } from './errors.js';
 
 // Errors of the Worker go to PagePatrol too. Only the package for the live site has a release (scripts/prepare-cf-output.js).
