@@ -36,7 +36,7 @@ test('creates a self-contained v1 Build Output from the project config', async (
   assert.equal('settings' in rootConfig, false);
   assert.equal(workerConfig.name, 'saham-id');
   assert.equal(workerConfig.compatibilityDate, '2026-10-01');
-  assert.deepEqual(workerConfig.domains, ['saham.risanb.com']);
+  assert.deepEqual(workerConfig.domains, ['saham.datatins.com']);
   assert.equal(workerConfig.workersDev, false);
   assert.deepEqual(workerConfig.assets, {
     notFoundHandling: '404-page',
@@ -101,7 +101,7 @@ test('packs the real Worker with everything that it needs to start', async (t) =
   const bundle = path.join(root, '.cloudflare', 'output', 'v1', 'workers', 'default', 'bundle');
   await fs.writeFile(path.join(bundle, 'package.json'), '{"type":"module"}');
   const { default: worker } = await import(pathToFileURL(path.join(bundle, 'index.js')).href);
-  const response = await worker.fetch(new Request('https://saham.risanb.com/api/x.json', { method: 'OPTIONS' }), {});
+  const response = await worker.fetch(new Request('https://saham.datatins.com/api/x.json', { method: 'OPTIONS' }), {});
 
   assert.equal(response.status, 204);
 });
@@ -127,7 +127,7 @@ test('rejects a custom domain outside the exact production target', async (t) =>
   const root = await makeProject();
   t.after(() => fs.rm(root, { recursive: true, force: true }));
 
-  for (const domains of [['launch.example.test'], ['saham.risanb.com', 'other.example.test'], undefined]) {
+  for (const domains of [['launch.example.test'], ['saham.datatins.com', 'other.example.test'], undefined]) {
     await assert.rejects(prepareBuildOutput(root, {}, { ...cloudflareConfig.worker, domains }), /exact production domain/);
   }
 

@@ -3,7 +3,7 @@ import test from 'node:test';
 import { ORIGIN, startErrorReports } from './errors.js';
 
 test('error reports are off everywhere except on the live site', () => {
-  for (const origin of [undefined, 'http://localhost:4321', 'https://preview.saham.risanb.com', `${ORIGIN}:8443`]) {
+  for (const origin of [undefined, 'http://localhost:4321', 'https://preview.saham.datatins.com', `${ORIGIN}:8443`]) {
     assert.equal(startErrorReports({ origin }), null);
   }
 });

@@ -1,6 +1,6 @@
 # Saham ID
 
-Stock data, a static API, and a web explorer for shares listed on the Indonesia Stock Exchange (IDX), built with Astro. The production site is live at [saham.risanb.com](https://saham.risanb.com).
+Stock data, a static API, and a web explorer for shares listed on the Indonesia Stock Exchange (IDX), built with Astro. The production site is live at [saham.datatins.com](https://saham.datatins.com).
 
 The Vue explorer uses TanStack Table for sorting, column visibility and pagination, with 50 rows per page by default. Search matches ticker symbols, company names and industry classifications with Fuse.js. Choose a suggestion to isolate a ticker, or keep typing to filter the grid. A strip shows each sector with its count and median 1-year return; a click filters by it. Buttons filter by board and status. On a phone each stock is a card, and a select above the list sorts it. CSV downloads include every matching row across pages and omit the graphical trend column. On a wider screen, use the trend header to switch between three months and one year.
 
@@ -50,7 +50,7 @@ The [BBCA shareholder CSV](data/shareholders/BBCA.csv) also contains a separate 
 
 ## API Reference
 
-The live site serves these routes at `saham.risanb.com`:
+The live site serves these routes at `saham.datatins.com`:
 
 | Endpoint | Description |
 |---|---|
@@ -124,7 +124,7 @@ When IDX confirms a code change, update the old row's `current_code` in `data/st
 
 ## Deployment
 
-The production site is live at `https://saham.risanb.com`. `npm run cf:package` builds `dist/` once, then prepares the versioned prebuilt artifact at `.cloudflare/output/v1`. It rejects an unexpected Worker target or ambiguous custom domain and keeps account IDs out of the artifact.
+The production site is live at `https://saham.datatins.com`. `npm run cf:package` builds `dist/` once, then prepares the versioned prebuilt artifact at `.cloudflare/output/v1`. It rejects an unexpected Worker target or ambiguous custom domain and keeps account IDs out of the artifact.
 
 For a local dry run, the project script checks the `risan` profile, resolves the active zone that owns the Worker domain, and scopes the command to that zone's account. It does not require a hard-coded account ID. Keep `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ZONE_ID` unset.
 
@@ -135,17 +135,17 @@ npm run cf:dry-run
 
 To deploy that prepared artifact manually, use the same local checks and run `npm run cf:deploy:local`. The local dry-run and deploy scripts use the project-pinned `cf` CLI with `--profile risan`. Do not store the profile credentials or an account ID in the repository.
 
-To connect Workers Builds, open the Cloudflare dashboard and select the `saham-id` Worker. Go to **Settings → Builds → Connect**, choose GitHub, and authorize access to `risan/saham-id`. Set the production branch to `main`, the build command to `npm run cf:package`, and the deploy command to `npm run cf:deploy:ci`. Run both commands in the same checkout so the deploy wrapper can verify the prepared output. Configure `CLOUDFLARE_ACCOUNT_ID` in the Workers Builds environment for the account that owns the active production zone; keep `CLOUDFLARE_ZONE_ID` unset. The managed token must include Zone Read permission for the ownership preflight. The wrapper requires `WORKERS_CI=1` and `WORKERS_CI_BRANCH=main`, then verifies that the configured account owns the active zone for `saham.risanb.com` before deploying Worker `saham-id` through the project-pinned `./node_modules/.bin/cf deploy --prebuilt --provision=false`. Cloudflare supplies the managed build token. The deploy command uses no personal profile. GitHub Actions CI runs `npm run cf:package` to build and validate the same output without deploying.
+To connect Workers Builds, open the Cloudflare dashboard and select the `saham-id` Worker. Go to **Settings → Builds → Connect**, choose GitHub, and authorize access to `risan/saham-id`. Set the production branch to `main`, the build command to `npm run cf:package`, and the deploy command to `npm run cf:deploy:ci`. Run both commands in the same checkout so the deploy wrapper can verify the prepared output. Configure `CLOUDFLARE_ACCOUNT_ID` in the Workers Builds environment for the account that owns the active production zone; keep `CLOUDFLARE_ZONE_ID` unset. The managed token must include Zone Read permission for the ownership preflight. The wrapper requires `WORKERS_CI=1` and `WORKERS_CI_BRANCH=main`, then verifies that the configured account owns the active zone for `saham.datatins.com` before deploying Worker `saham-id` through the project-pinned `./node_modules/.bin/cf deploy --prebuilt --provision=false`. Cloudflare supplies the managed build token. The deploy command uses no personal profile. GitHub Actions CI runs `npm run cf:package` to build and validate the same output without deploying.
 
 `scripts/check-dist.js` fails a build when `dist/` crosses its configured limits: more than 19,000 files, a file larger than 24 MiB, more than 2,000 `_redirects` lines, or missing `404.html` / `en/404.html`.
 
 ## Visits
 
-[PagePatrol](https://github.com/risan/pagepatrol), the site owner's own analytics at `patrol.risanb.com`, counts the visits without cookies, and clicks on the buttons with a name in `data-pagepulse-click`. The script tag is in `src/layouts/Base.astro`. PagePatrol accepts visits only from `saham.risanb.com`, and the script does nothing on localhost.
+[PagePatrol](https://github.com/risan/pagepatrol), the site owner's own analytics at `patrol.risanb.com`, counts the visits without cookies, and clicks on the buttons with a name in `data-pagepulse-click`. The script tag is in `src/layouts/Base.astro`. PagePatrol accepts visits only from `saham.datatins.com`, and the script does nothing on localhost.
 
 ## Error reports
 
-Errors in the browser go to [PagePatrol](https://github.com/risan/pagepatrol), the site owner's own error tracker at `patrol.risanb.com`. This happens only on `saham.risanb.com`, never on localhost or a preview. [`src/lib/errors.js`](src/lib/errors.js) starts it.
+Errors in the browser go to [PagePatrol](https://github.com/risan/pagepatrol), the site owner's own error tracker at `patrol.risanb.com`. This happens only on `saham.datatins.com`, never on localhost or a preview. [`src/lib/errors.js`](src/lib/errors.js) starts it.
 
 A report holds the error and its stack, the page address without the part after `?` or `#`, the browser, the screen and window size, and up to 15 recent steps: pages opened, the kind of control clicked, and failed requests. Quoted text, links, email addresses and numbers are removed from error messages, because they can hold what a visitor typed.
 

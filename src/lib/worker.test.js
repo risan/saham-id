@@ -91,7 +91,7 @@ const apiCsvRoutes = [
 ];
 
 function requestFor(path, method = 'GET', headers = {}) {
-  return new Request(`https://saham.risanb.com${path}`, { method, headers });
+  return new Request(`https://saham.datatins.com${path}`, { method, headers });
 }
 
 for (const [label, path, expectedStatus] of apiCsvRoutes) {
@@ -191,7 +191,7 @@ for (const [name, path, expected] of [
   ['investor types', '/csv/investor-types/BBCA.csv', 'date,local_is,local_cp,local_pf,local_ib,local_id,local_mf,local_sc,local_fd,local_ot,local_total,foreign_is,foreign_cp,foreign_pf,foreign_ib,foreign_id,foreign_mf,foreign_sc,foreign_fd,foreign_ot,foreign_total,source\n2026-04-30,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,KSEI\n'],
 ]) {
   test(`/csv/${name} returns CSV with CORS headers`, async () => {
-    const response = await worker.fetch(new Request(`https://saham.risanb.com${path}`), env);
+    const response = await worker.fetch(new Request(`https://saham.datatins.com${path}`), env);
 
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('Access-Control-Allow-Origin'), '*');
@@ -250,7 +250,7 @@ test('an error of the live Worker is reported, and still thrown', async (t) => {
       throw new Error('Cannot open "Budi"');
     },
   };
-  const visit = (extra) => worker.fetch(new Request('https://saham.risanb.com/saham/BBCA/?q=Budi'), { ASSETS, ...extra }, context);
+  const visit = (extra) => worker.fetch(new Request('https://saham.datatins.com/saham/BBCA/?q=Budi'), { ASSETS, ...extra }, context);
 
   await assert.rejects(visit({}), /Budi/);
   assert.deepEqual([requests, waiting], [[], []]);

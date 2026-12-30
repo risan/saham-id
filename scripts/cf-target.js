@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 export const EXPECTED_WORKER = 'saham-id';
-export const EXPECTED_DOMAIN = 'saham.risanb.com';
+export const EXPECTED_DOMAIN = 'saham.datatins.com';
 const EXPECTED_BINDINGS = ['ASSETS', 'OOOPS_RELEASE'];
 
 export function assertExpectedBuildOutput(config) {

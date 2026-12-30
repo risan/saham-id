@@ -9,13 +9,13 @@ test('accepts only the exact production Worker and custom domain', () => {
   assert.equal(assertExpectedBuildOutput({
     name: 'saham-id',
     workersDev: false,
-    domains: ['saham.risanb.com'],
-  }), 'saham.risanb.com');
+    domains: ['saham.datatins.com'],
+  }), 'saham.datatins.com');
 
   assert.throws(() => assertExpectedBuildOutput({
     name: 'other-worker',
     workersDev: false,
-    domains: ['saham.risanb.com'],
+    domains: ['saham.datatins.com'],
   }), /expected production target/);
   assert.throws(() => assertExpectedBuildOutput({
     name: 'saham-id',
@@ -25,17 +25,17 @@ test('accepts only the exact production Worker and custom domain', () => {
   assert.throws(() => assertExpectedBuildOutput({
     name: 'saham-id',
     workersDev: true,
-    domains: ['saham.risanb.com'],
+    domains: ['saham.datatins.com'],
   }), /expected production target/);
   assert.throws(() => assertExpectedBuildOutput({
     name: 'saham-id',
     workersDev: false,
-    domains: ['saham.risanb.com', 'other.example.test'],
+    domains: ['saham.datatins.com', 'other.example.test'],
   }), /exact production domain/);
 });
 
 test('rejects a route and a binding that the site does not use', () => {
-  const config = { name: 'saham-id', workersDev: false, domains: ['saham.risanb.com'] };
+  const config = { name: 'saham-id', workersDev: false, domains: ['saham.datatins.com'] };
 
   assert.throws(() => assertExpectedBuildOutput({
     ...config,

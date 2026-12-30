@@ -65,7 +65,7 @@ for (const file of files.filter((name) => name.endsWith('.html'))) {
 
   if (
     tags.length !== 1 ||
-    !tags[0].includes('data-site="saham.risanb.com"') ||
+    !tags[0].includes('data-site="saham.datatins.com"') ||
     tags[0].includes('data-missing') !== isMissing ||
     tags[0].includes('data-auto="false"') !== isMissing
   ) {
