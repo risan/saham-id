@@ -77,7 +77,7 @@ const fetchSummary = (date) => withRetries(async () => {
 
   try {
     const response = await fetch(url, {
-      headers: { Accept: 'application/json', 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) saham-id-scraper' },
+      headers: { Accept: 'application/json' },
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
 
