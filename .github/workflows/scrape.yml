@@ -39,6 +39,9 @@ jobs:
         with:
           node-version-file: .node-version
 
+      # The scrapers use impit for a browser-like HTTP client.
+      - run: npm ci --ignore-scripts
+
       - name: Decide sources
         id: decide
         run: sh scripts/decide-sources.sh "${{ inputs.sources || 'all' }}" >> "$GITHUB_OUTPUT"
