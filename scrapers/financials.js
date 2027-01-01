@@ -19,7 +19,6 @@ import {
 export { unzipText };
 
 const HOST = 'https://www.idx.id';
-const USER_AGENT = 'Mozilla/5.0 (X11; Linux x86_64) saham-id-scraper';
 const DELAY_MS = 500;
 const BULK_PAGE_SIZE = 1000;
 const CONCURRENCY = 2;
@@ -42,7 +41,7 @@ const UNIT_TOLERANCE = 1.5;
 const ASSET_RANGE = { IDR: [1e9, 1e17], USD: [1e5, 1e13] };
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 
-const fetcher = createTextFetcher({ headers: { 'User-Agent': USER_AGENT }, timeoutMs: 30000, delayMs: DELAY_MS });
+const fetcher = createTextFetcher({ headers: {}, timeoutMs: 30000, delayMs: DELAY_MS });
 
 export const reportListUrl = (code, year, periode, indexFrom = 0, pageSize = 12) => `${HOST}/primary/ListedCompany/GetFinancialReport?indexFrom=${indexFrom}&pageSize=${pageSize}&year=${year}&reportType=rdf&EmitenType=s&periode=${periode}&kodeEmiten=${encodeURIComponent(code)}&SortColumn=KodeEmiten&SortOrder=asc`;
 
@@ -183,7 +182,7 @@ export const pickAttachments = (entry) => {
 
 const fetchZip = (url) => withRetries(async () => {
   try {
-    const response = await fetch(url, { headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(60000) });
+    const response = await fetch(url, { headers: {}, signal: AbortSignal.timeout(60000) });
 
     if (!response.ok) {
       throw new HttpError(url, response.status, response.statusText);

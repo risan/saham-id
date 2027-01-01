@@ -7,7 +7,6 @@ import {
 const DATA_DIR = path.join(import.meta.dirname, '..', 'data');
 const STOCKS_FILE = path.join(DATA_DIR, 'idx', 'stocks.csv');
 const YAHOO_HOSTS = ['https://query2.finance.yahoo.com', 'https://query1.finance.yahoo.com'];
-const USER_AGENT = 'Mozilla/5.0 (X11; Linux x86_64) saham-id-scraper';
 const WIB_OFFSET_SECONDS = 7 * 60 * 60;
 const REQUEST_DELAY_MS = 500;
 const REQUEST_TIMEOUT_MS = 60 * 1000;
@@ -115,7 +114,7 @@ const fetchChart = (code, nowSeconds) => {
 
     try {
       const response = await fetch(url, {
-        headers: { Accept: 'application/json', 'User-Agent': USER_AGENT },
+        headers: { Accept: 'application/json' },
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
 

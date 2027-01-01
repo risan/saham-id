@@ -130,7 +130,7 @@ const main = async () => {
   }
 
   const { fetchText } = createTextFetcher({
-    headers: { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) saham-id-scraper' },
+    headers: {},
     timeoutMs: 30000,
     delayMs: DELAY_MS,
   });

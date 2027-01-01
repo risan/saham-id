@@ -16,7 +16,6 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PAGE_URL = 'https://web.ksei.co.id/archive_download/holding_composition';
 const OUT_DIR = path.join(ROOT, 'data', 'shareholders', 'investor-types');
 const STATE_DIR = path.join(ROOT, '.scrape-state', 'ksei');
-const USER_AGENT = 'Mozilla/5.0 (X11; Linux x86_64) saham-id-scraper';
 const SOURCE = 'KSEI';
 const DELAY_MS = 500;
 // A month's file appears in the first days of the next month.
@@ -120,7 +119,7 @@ export const parseBalanceposText = (text) => {
 
 const fetchWithRetries = (url, read) => withRetries(async () => {
   try {
-    const response = await fetch(url, { headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(60000) });
+    const response = await fetch(url, { headers: {}, signal: AbortSignal.timeout(60000) });
 
     if (!response.ok) {
       throw new HttpError(url, response.status, response.statusText);

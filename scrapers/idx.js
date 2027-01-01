@@ -252,7 +252,7 @@ const readNewestStoredDate = async (pricesDir) => {
 };
 
 const createFetcher = () => createTextFetcher({
-  headers: { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) saham-id-scraper', Accept: 'application/json' },
+  headers: { Accept: 'application/json' },
   timeoutMs: 60000,
   delayMs: 300,
 });
