@@ -1,5 +1,5 @@
 code,name,sector,sub_sector,industry,sub_industry,board,listing_date,listed_shares,status,delisting_date,website
-AADI,Adaro Andalan Indonesia Tbk.,Energi,"Minyak, Gas & Batu Bara",Batu Bara,Produksi Batu Bara,Utama,2024-12-05,7786891760,active,,https://www.adaroindonesia.com
+AADI,Adaro Andalan Indonesia Tbk.,Energi,"Minyak, Gas & Batu Bara",Batu Bara,Produksi Batu Bara,Utama,2024-12-05,7786891760,active,,www.adaro.com
 AALI,Astra Agro Lestari Tbk.,Barang Konsumen Primer,Makanan & Minuman,Produk Makanan Pertanian,Perkebunan & Tanaman Pangan,Utama,1997-12-09,1924688333,active,,http://www.astra-agro.co.id
 ABBA,Mahaka Media Tbk.,Barang Konsumen Non-Primer,Media & Hiburan,Media,Penerbitan,Pengembangan,2002-04-03,3935892857,active,,https://www.mahakax.com
 ABDA,Asuransi Bina Dana Arta Tbk.,Keuangan,Asuransi,Asuransi,Asuransi Umum,Pengembangan,1989-07-06,620806680,active,,www.myoona.id
@@ -50,7 +50,7 @@ APII,Arita Prima Indonesia Tbk.,Perindustrian,Barang Perindustrian,Mesin,Mesin &
 APLI,Asiaplast Industries Tbk.,Barang Baku,Barang Baku,Barang Kimia,Barang Kimia Khusus,Pengembangan,2000-05-01,1362671400,active,,https://www.asiaplast.co.id
 APLN,Agung Podomoro Land Tbk.,Properti & Real Estat,Properti & Real Estat,Pengelola & Pengembang Real Estat,Pengembang & Operator Real Estat,Utama,2010-11-11,22699326779,active,,www.agungpodomoroland.com
 APOL,Arpeni Pratama Ocean Line Tbk.,,,,,,,16452282461,delisted,,
-ARCI,Archi Indonesia Tbk.,Barang Baku,Barang Baku,Logam & Mineral,Emas,Pengembangan,2021-06-28,25235000000,active,,https://www.archiindonesia.com
+ARCI,Archi Indonesia Tbk.,Barang Baku,Barang Baku,Logam & Mineral,Emas,Utama,2021-06-28,25235000000,active,,https://www.archiindonesia.com
 AREA,Dunia Virtual Online Tbk.,Teknologi,Perangkat Lunak & Jasa TI,Jasa & Konsultan TI,Jasa & Konsultan TI,Pengembangan,2024-04-01,2539601000,active,,www.area31.id
 ARGO,Argo Pantes Tbk,Properti & Real Estat,Properti & Real Estat,Pengelola & Pengembang Real Estat,Pengembang & Operator Real Estat,Pengembangan,1991-01-07,3174339029,active,,https://argo.co.id
 ARII,Atlas Resources Tbk.,Energi,"Minyak, Gas & Batu Bara",Batu Bara,Produksi Batu Bara,Pengembangan,2011-11-08,3750000000,active,,www.atlas-coal.co.id
@@ -65,7 +65,7 @@ ASBI,Asuransi Bintang Tbk.,Keuangan,Asuransi,Asuransi,Asuransi Umum,Pengembangan
 ASDM,Asuransi Dayin Mitra Tbk.,Keuangan,Asuransi,Asuransi,Asuransi Umum,Pengembangan,1989-12-15,384000000,active,,https://www.asuransidayinmitra.com
 ASGR,Astra Graphia Tbk.,Perindustrian,Jasa Perindustrian,Jasa Komersial,Jasa Pendukung Bisnis,Utama,1989-11-15,1348780500,active,,www.astragraphia.co.id
 ASHA,Cilacap Samudera Fishing Indus,Barang Konsumen Primer,Makanan & Minuman,Produk Makanan Pertanian,"Ikan, Daging & Produk Unggas",Pengembangan,2022-05-27,5000000000,active,,https://www.csfi.co.id
-ASII,Astra International Tbk.,Perindustrian,Perusahaan Holding Multi Sektor,Perusahaan Holding Multi-sektor,Perusahaan Holding Multi-sektor,Utama,1990-04-04,40483553140,active,,www.astra.co.id
+ASII,Astra International Tbk.,Perindustrian,Perusahaan Holding Multi Sektor,Perusahaan Holding Multi-sektor,Perusahaan Holding Multi-sektor,Utama,1990-04-04,40483553140,active,,https://www.astra.co.id
 ASJT,Asuransi Jasa Tania Tbk.,Keuangan,Asuransi,Asuransi,Asuransi Umum,Pengembangan,2003-12-23,1400000000,active,,www.jastan.co.id
 ASLC,Autopedia Sukses Lestari Tbk.,Barang Konsumen Non-Primer,Perdagangan Ritel,Ritel Khusus,Ritel Otomotif,Pengembangan,2022-01-25,12746354780,active,,www.autopedia.id
 ASLI,Asri Karya Lestari Tbk.,Infrastruktur,Konstruksi Bangunan,Konstruksi Bangunan,Konstruksi Bangunan,Pengembangan,2024-01-05,6250000000,active,,https://www.asrikaryalestari.co.id
@@ -145,7 +145,7 @@ BLES,Superior Prima Sukses Tbk.,Barang Baku,Barang Baku,Material Konstruksi,Mate
 BLOG,Trimitra Trans Persada Tbk.,Transportasi & Logistik,Logistik & Pengantaran,Logistik & Pengantaran,Logistik & Pengantaran,Utama,2025-07-10,3379487200,active,,https://b-log.co.id/id/home-id/
 BLTA,Berlian Laju Tanker Tbk,Transportasi & Logistik,Logistik & Pengantaran,Logistik & Pengantaran,Logistik & Pengantaran,Pengembangan,1990-03-26,25940187103,active,,https://www.blt.co.id/
 BLTZ,Graha Layar Prima Tbk.,Barang Konsumen Non-Primer,Jasa Konsumen,Pariwisata & Rekreasi,Fasilitas Rekreasi & Olah Raga,Pengembangan,2014-04-10,873937142,active,,https://www.cgv.id
-BLUE,Berkah Prima Perkasa Tbk.,Perindustrian,Jasa Perindustrian,Jasa Komersial,Peralatan Kantor,Pengembangan,2019-07-08,418000000,active,,www.blueprint-indonesia.com
+BLUE,Berkah Prima Perkasa Tbk.,Perindustrian,Jasa Perindustrian,Jasa Komersial,Peralatan Kantor,Pengembangan,2019-07-08,418000000,active,,https://www.blueprint-indonesia.com
 BMAS,Bank Kasikorn Indonesia Tbk.,Keuangan,Bank,Bank,Bank,Utama,2013-07-11,20767208367,active,,
 BMBL,Lavender Bina Cendikia Tbk.,Barang Konsumen Non-Primer,Jasa Konsumen,Pendidikan & Jasa Penunjang,Jasa Pendidikan,Akselerasi,2023-01-11,1030080995,active,,https://lavenderbinacendikia.id/
 BMHS,Bundamedik Tbk.,Kesehatan,Jasa & Peralatan Kesehatan,Penyedia Jasa Kesehatan,Penyedia Jasa Kesehatan,Utama,2021-07-06,8603416176,active,,https://www.bmhs.co.id
@@ -159,7 +159,7 @@ BNII,Bank Maybank Indonesia Tbk.,Keuangan,Bank,Bank,Bank,Utama,1989-11-21,753574
 BNLI,Bank Permata Tbk.,Keuangan,Bank,Bank,Bank,Utama,2013-12-27,35819545925,active,,https://www.permatabank.co.id
 BOAT,Newport Marine Services Tbk.,Energi,"Minyak, Gas & Batu Bara","Pendukung Minyak, Gas & Batu Bara","Jasa & Perlengkapan Minyak, Gas & Batu Bara",Pengembangan,2024-11-12,3501680000,active,,www.nms-ina.com
 BOBA,Formosa Ingredient Factory Tbk,Barang Konsumen Primer,Makanan & Minuman,Makanan Olahan,Makanan Olahan,Pengembangan,2021-11-01,1155750000,active,,www.bobaking.co.id
-BOGA,Apollo Global Interactive Tbk.,Barang Konsumen Non-Primer,Perdagangan Ritel,Ritel Khusus,Ritel Otomotif,Pengembangan,2016-12-19,3803526210,active,,www.bintangotoglobal.com
+BOGA,Apollo Global Interactive Tbk.,Barang Konsumen Non-Primer,Perdagangan Ritel,Ritel Khusus,Ritel Otomotif,Pengembangan,2016-12-19,3803526210,active,,https://www.bintangotoglobal.com
 BOLA,Bali Bintang Sejahtera Tbk.,Barang Konsumen Non-Primer,Jasa Konsumen,Pariwisata & Rekreasi,Fasilitas Rekreasi & Olah Raga,Utama,2019-06-17,6000000000,active,,www.baliutd.com
 BOLT,Garuda Metalindo Tbk.,Barang Konsumen Non-Primer,Otomotif & Komponen Otomotif,Komponen Otomotif,Suku Cadang Otomotif,Pengembangan,2015-07-07,2343750000,active,,www.garudametalindo.com
 BORN,Borneo Lumbung Energi & Metal Tbk.,,,,,,,17693000000,delisted,,
@@ -317,10 +317,10 @@ ESSA,ESSA Industries Indonesia Tbk.,Barang Baku,Barang Baku,Barang Kimia,Barang 
 ESTA,Esta Multi Usaha Tbk.,Barang Konsumen Non-Primer,Jasa Konsumen,Pariwisata & Rekreasi,"Hotel, Resor & Kapal Pesiar",Pengembangan,2020-03-09,2425354179,active,,www.estamultiusaha.co.id
 ESTI,Ever Shine Tex Tbk.,Barang Konsumen Non-Primer,Pakaian & Barang Mewah,Pakaian & Barang Mewah,Tekstil,Pengembangan,1992-10-13,2015208720,active,,www.evershinetex.com
 ETWA,Eterindo Wahanatama Tbk,Barang Baku,Barang Baku,Barang Kimia,Barang Kimia Dasar,Pemantauan Khusus,1997-05-16,4668671400,active,,www.eterindo.com
-EURO,Estee Gold Feet Tbk.,Barang Konsumen Primer,Produk Rumah Tangga Tidak Tahan Lama,Produk Perawatan Tubuh,Produk Perawatan Tubuh,Akselerasi,2022-08-08,2548826428,active,,www.esteegoldaerosol.com
+EURO,Estee Gold Feet Tbk.,Barang Konsumen Primer,Produk Rumah Tangga Tidak Tahan Lama,Produk Perawatan Tubuh,Produk Perawatan Tubuh,Akselerasi,2022-08-08,2548826428,active,,https://www.esteegoldaerosol.com
 EXCL,XLSMART Telecom Sejahtera Tbk.,Infrastruktur,Telekomunikasi,Jasa Telekomunikasi Nirkabel,Jasa Telekomunikasi Nirkabel,Utama,2005-09-29,18199862451,active,,https://www.xlsmart.co.id/
 FAPA,FAP Agri Tbk.,Barang Konsumen Primer,Makanan & Minuman,Produk Makanan Pertanian,Perkebunan & Tanaman Pangan,Pengembangan,2021-01-04,3629411800,active,,https://www.fap-agri.com
-FAST,Fast Food Indonesia Tbk.,Barang Konsumen Non-Primer,Jasa Konsumen,Pariwisata & Rekreasi,Rumah Makan,Pengembangan,1993-05-11,4523610492,active,,http://www.kfcindonesia.com
+FAST,Fast Food Indonesia Tbk.,Barang Konsumen Non-Primer,Jasa Konsumen,Pariwisata & Rekreasi,Rumah Makan,Pengembangan,1993-05-11,4523610492,active,,https://kfcku.co.id/
 FASW,Fajar Surya Wisesa Tbk.,Barang Baku,Barang Baku,Wadah & Kemasan,Wadah & Kemasan,Pengembangan,1994-12-19,3221255423,active,,https://www.fajarpaper.com
 FILM,MD Entertainment Tbk.,Barang Konsumen Non-Primer,Media & Hiburan,Hiburan & Film,Hiburan & Film,Pengembangan,2018-08-07,10887566758,active,,https://www.mdentertainment.com/pictures/
 FIMP,Fimperkasa Utama Tbk.,Infrastruktur,Konstruksi Bangunan,Konstruksi Bangunan,Konstruksi Bangunan,Akselerasi,2021-04-09,400000975,active,,https://www.fimperkasautama.co.id
@@ -357,7 +357,7 @@ GMTD,Gowa Makassar Tourism Developm,Properti & Real Estat,Properti & Real Estat,
 GOLD,Visi Telekomunikasi Infrastruk,Infrastruktur,Telekomunikasi,Jasa Telekomunikasi Nirkabel,Jasa Telekomunikasi Nirkabel,Pengembangan,2010-07-07,1277276000,active,,www.ptvti.co.id
 GOLF,Intra Golflink Resorts Tbk.,Barang Konsumen Non-Primer,Jasa Konsumen,Pariwisata & Rekreasi,Fasilitas Rekreasi & Olah Raga,Utama,2024-07-08,19486760000,active,,www.golflinkresorts.co.id
 GOLL,Golden Plantation Tbk.,,,,,,,3665000759,delisted,,
-GOOD,Garudafood Putra Putri Jaya Tb,Barang Konsumen Primer,Makanan & Minuman,Makanan Olahan,Makanan Olahan,Utama,2018-10-10,36897901455,active,,www.garudafood.com
+GOOD,Garudafood Putra Putri Jaya Tb,Barang Konsumen Primer,Makanan & Minuman,Makanan Olahan,Makanan Olahan,Utama,2018-10-10,36897901455,active,,https://www.garudafood.com
 GOTO,GoTo Gojek Tokopedia Tbk.,Teknologi,Perangkat Lunak & Jasa TI,Aplikasi & Jasa Internet,Aplikasi & Jasa Internet,Pengembangan,2022-04-11,1108386849417,active,,https://www.gotocompany.com
 GOTOM,MVS GoTo Gojek Tokopedia Tbk.,,,,,,,50571730000,active,,
 GPRA,Perdana Gapuraprima Tbk.,Properti & Real Estat,Properti & Real Estat,Pengelola & Pengembang Real Estat,Pengembang & Operator Real Estat,Pengembangan,2007-10-10,4276655336,active,,https://www.gapuraprima.com
@@ -380,7 +380,7 @@ HAJJ,Arsy Buana Travelindo Tbk.,Barang Konsumen Non-Primer,Jasa Konsumen,Pariwis
 HALO,Haloni Jane Tbk.,Kesehatan,Jasa & Peralatan Kesehatan,Peralatan & Perlengkapan Kesehatan,Penyedia & Distribusi Perlengkapan Kesehatan,Pengembangan,2023-02-08,6078729117,active,,http://halonijane.co.id/
 HATM,Habco Trans Maritima Tbk.,Transportasi & Logistik,Logistik & Pengantaran,Logistik & Pengantaran,Logistik & Pengantaran,Utama,2022-07-26,9320000000,active,,https://www.habcomaritima.com
 HBAT,Minahasa Membangun Hebat Tbk.,Properti & Real Estat,Properti & Real Estat,Pengelola & Pengembang Real Estat,Pengembang & Operator Real Estat,Akselerasi,2023-08-07,1040740800,active,,https://mmhebat.co.id/
-HDFA,Radana Bhaskara Finance Tbk.,Keuangan,Jasa Pembiayaan,Pembiayaan Konsumen,Pembiayaan Konsumen,Pengembangan,2011-05-10,6542445783,active,,www.radanafinance.co.id
+HDFA,Radana Bhaskara Finance Tbk.,Keuangan,Jasa Pembiayaan,Pembiayaan Konsumen,Pembiayaan Konsumen,Pengembangan,2011-05-10,6542445783,active,,https://www.radanafinance.co.id
 HDIT,Hensel Davest Indonesia Tbk.,Teknologi,Perangkat Lunak & Jasa TI,Aplikasi & Jasa Internet,Aplikasi & Jasa Internet,Pengembangan,2019-07-12,1524680000,active,,www.hdi.co.id
 HDTX,Panasia Indo Resources Tbk.,,,,,,,3601462800,delisted,,
 HEAL,Medikaloka Hermina Tbk.,Kesehatan,Jasa & Peralatan Kesehatan,Penyedia Jasa Kesehatan,Penyedia Jasa Kesehatan,Utama,2018-05-16,15365950000,active,,www.herminahospitals.com
@@ -404,9 +404,9 @@ HUMI,Humpuss Maritim Internasional,Energi,"Minyak, Gas & Batu Bara",Minyak & Gas
 HYGN,Ecocare Indo Pasifik Tbk.,Perindustrian,Jasa Perindustrian,Jasa Komersial,Jasa Pengelolaan Lingkungan & Sarana,Pengembangan,2024-02-13,2525000000,active,,www.ecocare.id
 IATA,Karya Pacific Energy Tbk.,Energi,"Minyak, Gas & Batu Bara",Batu Bara,Produksi Batu Bara,Pengembangan,2006-09-13,31275829981,active,,https://www.karyapacificenergy.com
 IBFN,Intan Baru Prana Tbk.,Perindustrian,Barang Perindustrian,Mesin,Mesin Konstruksi & Kendaraan Berat,Pemantauan Khusus,2014-12-22,1517332349,active,,www.ibf.co.id
-IBOS,Indo Boga Sukses Tbk.,Barang Konsumen Primer,Makanan & Minuman,Makanan Olahan,Makanan Olahan,Akselerasi,2022-04-25,8065789529,active,,www.indobogasukses.com
+IBOS,Indo Boga Sukses Tbk.,Barang Konsumen Primer,Makanan & Minuman,Makanan Olahan,Makanan Olahan,Akselerasi,2022-04-25,8065789529,active,,https://www.indobogasukses.com
 IBST,Inti Bangun Sejahtera Tbk.,Infrastruktur,Telekomunikasi,Jasa Telekomunikasi Nirkabel,Jasa Telekomunikasi Nirkabel,Pengembangan,2012-08-31,1350904927,active,,https://www.ibstower.com
-ICBP,Indofood CBP Sukses Makmur Tbk,Barang Konsumen Primer,Makanan & Minuman,Makanan Olahan,Makanan Olahan,Utama,2010-10-07,11661908000,active,,www.indofoodcbp.com
+ICBP,Indofood CBP Sukses Makmur Tbk,Barang Konsumen Primer,Makanan & Minuman,Makanan Olahan,Makanan Olahan,Utama,2010-10-07,11661908000,active,,https://www.indofoodcbp.com
 ICON,Island Concepts Indonesia Tbk.,Perindustrian,Jasa Perindustrian,Jasa Komersial,Jasa Pendukung Bisnis,Pengembangan,2005-07-08,1089750000,active,,www.islandconcepts.id
 IDEA,Idea Indonesia Akademi Tbk.,Barang Konsumen Non-Primer,Jasa Konsumen,Pendidikan & Jasa Penunjang,Jasa Pendidikan,Akselerasi,2021-09-09,1062437500,active,,https://www.ideaindonesia.com
 IDPR,Indonesia Pondasi Raya Tbk.,Infrastruktur,Konstruksi Bangunan,Konstruksi Bangunan,Konstruksi Bangunan,Pengembangan,2015-12-10,2003000000,active,,www.indopora.com
@@ -426,7 +426,7 @@ INAI,Indal Aluminium Industry Tbk.,Barang Baku,Barang Baku,Logam & Mineral,Alumu
 INCF,Indo Komoditi Korpora Tbk.,Barang Baku,Barang Baku,Perhutanan & Kertas,Produk Hutan Lainnya,Pengembangan,2016-09-06,1438370465,active,,www.indokomoditikorpora.com
 INCI,Intanwijaya Internasional Tbk,Barang Baku,Barang Baku,Barang Kimia,Barang Kimia Dasar,Pengembangan,1990-07-24,207656617,active,,https://www.intanwijaya.com
 INCO,Vale Indonesia Tbk.,Barang Baku,Barang Baku,Logam & Mineral,Logam & Mineral Lainnya,Utama,1990-05-16,10539784534,active,,www.valeindonesia.com
-INDF,Indofood Sukses Makmur Tbk.,Barang Konsumen Primer,Makanan & Minuman,Makanan Olahan,Makanan Olahan,Utama,1994-07-14,8780426500,active,,www.indofood.com
+INDF,Indofood Sukses Makmur Tbk.,Barang Konsumen Primer,Makanan & Minuman,Makanan Olahan,Makanan Olahan,Utama,1994-07-14,8780426500,active,,https://www.indofood.com
 INDO,Royalindo Investa Wijaya Tbk.,Properti & Real Estat,Properti & Real Estat,Pengelola & Pengembang Real Estat,Jasa Real Estat,Pengembangan,2020-01-13,4480741638,active,,www.royalindo.id
 INDR,Indo-Rama Synthetics Tbk.,Barang Konsumen Non-Primer,Pakaian & Barang Mewah,Pakaian & Barang Mewah,Tekstil,Pengembangan,1990-08-03,654351707,active,,www.indorama.co.id
 INDS,Indospring Tbk.,Barang Konsumen Non-Primer,Otomotif & Komponen Otomotif,Komponen Otomotif,Suku Cadang Otomotif,Pengembangan,1990-08-10,6562497100,active,,https://www.indospring.co.id
@@ -459,7 +459,7 @@ ITIC,Indonesian Tobacco Tbk.,Barang Konsumen Primer,Rokok,Rokok,Rokok,Pengembang
 ITMA,Sumber Energi Andalan Tbk.,Energi,"Minyak, Gas & Batu Bara","Pendukung Minyak, Gas & Batu Bara","Jasa & Perlengkapan Minyak, Gas & Batu Bara",Pengembangan,1990-12-10,999053167,active,,https://www.energi-andalan.co.id/
 ITMG,Indo Tambangraya Megah Tbk.,Energi,"Minyak, Gas & Batu Bara",Batu Bara,Produksi Batu Bara,Utama,2007-12-18,1129925000,active,,-
 ITTG,Leo Investments Tbk.,,,,,,,1379000000,delisted,,
-JARR,Jhonlin Agro Raya Tbk.,Barang Konsumen Primer,Makanan & Minuman,Produk Makanan Pertanian,Perkebunan & Tanaman Pangan,Utama,2022-08-04,9230665050,active,,www.ptjar.com
+JARR,Jhonlin Agro Raya Tbk.,Barang Konsumen Primer,Makanan & Minuman,Produk Makanan Pertanian,Perkebunan & Tanaman Pangan,Utama,2022-08-04,9230665050,active,,https://www.ptjar.com
 JAST,Jasnita Telekomindo Tbk.,Infrastruktur,Telekomunikasi,Jasa Telekomunikasi,Jasa Telekomunikasi Kabel,Pengembangan,2019-05-16,1082575738,active,,https://www.jasnita.co.id
 JATI,Informasi Teknologi Indonesia,Teknologi,Perangkat Lunak & Jasa TI,Aplikasi & Jasa Internet,Aplikasi & Jasa Internet,Pengembangan,2023-05-08,3262520106,active,,www.jatismobile.com
 JAWA,Jaya Agra Wattie Tbk.,Barang Konsumen Primer,Makanan & Minuman,Produk Makanan Pertanian,Perkebunan & Tanaman Pangan,Pengembangan,2011-05-30,16232951842,active,,https://www.jawattie.co.id
@@ -490,7 +490,7 @@ KBRI,Kertas Basuki Rachmat Indonesi,Barang Baku,Barang Baku,Perhutanan & Kertas,
 KDSI,Kedawung Setia Industrial Tbk.,Barang Baku,Barang Baku,Wadah & Kemasan,Wadah & Kemasan,Pengembangan,1996-07-29,1620000000,active,,0
 KDTN,Puri Sentul Permai Tbk.,Barang Konsumen Non-Primer,Jasa Konsumen,Pariwisata & Rekreasi,"Hotel, Resor & Kapal Pesiar",Pengembangan,2022-11-09,1250023298,active,,https://www.purisentulpermai.com
 KEEN,Kencana Energi Lestari Tbk.,Infrastruktur,Utilitas,Utilitas Listrik,Utilitas Listrik,Utama,2019-09-02,3666312500,active,,www.kencanaenergy.com
-KEJU,Mulia Boga Raya Tbk.,Barang Konsumen Primer,Makanan & Minuman,Makanan Olahan,Produk Susu Olahan,Utama,2019-11-25,5624999999,active,,www.prochiz.com
+KEJU,Mulia Boga Raya Tbk.,Barang Konsumen Primer,Makanan & Minuman,Makanan Olahan,Produk Susu Olahan,Utama,2019-11-25,5624999999,active,,https://www.prochiz.com
 KETR,Ketrosden Triasmitra Tbk.,Infrastruktur,Telekomunikasi,Jasa Telekomunikasi,Jasa Telekomunikasi Kabel,Pengembangan,2021-01-11,2841262838,active,,https://www.triasmitra.com
 KIAS,Keramika Indonesia Assosiasi T,Perindustrian,Barang Perindustrian,Produk & Perlengkapan Bangunan,Produk & Perlengkapan Bangunan,Pengembangan,1994-12-08,14929100000,active,,https://www.kiaceramics.com
 KICI,Kedaung Indah Can Tbk,Barang Konsumen Non-Primer,Barang Rumah Tangga,Barang Rumah Tangga,Perlengkapan Rumah Tangga,Pengembangan,1993-10-28,276000000,active,,
@@ -548,7 +548,7 @@ LPLI,Star Pacific Tbk,Properti & Real Estat,Properti & Real Estat,Pengelola & Pe
 LPPF,MDS Retailing Tbk.,Barang Konsumen Non-Primer,Perdagangan Ritel,Department Store,Department Store,Utama,1989-10-09,2227279280,active,,www.matahari.com
 LPPS,Lenox Pasifik Investama Tbk.,Keuangan,Perusahaan Holding & Investasi,Perusahaan Holding & Investasi,Perusahaan Investasi,Pengembangan,1994-03-28,2588250000,active,,https://www.lenox-pasifik.co.id
 LRNA,Eka Sari Lorena Transport Tbk.,Transportasi & Logistik,Transportasi,Pengangkutan Darat Penumpang,Transportasi Jalanan,Pengembangan,2014-04-15,350000022,active,,https://www.lorena-transport.com
-LSIP,PP London Sumatra Indonesia Tb,Barang Konsumen Primer,Makanan & Minuman,Produk Makanan Pertanian,Perkebunan & Tanaman Pangan,Utama,1996-07-05,6819963965,active,,www.londonsumatra.com
+LSIP,PP London Sumatra Indonesia Tb,Barang Konsumen Primer,Makanan & Minuman,Produk Makanan Pertanian,Perkebunan & Tanaman Pangan,Utama,1996-07-05,6819963965,active,,https://www.londonsumatra.com
 LTLS,Lautan Luas Tbk.,Barang Baku,Barang Baku,Barang Kimia,Barang Kimia Dasar,Utama,2013-06-20,1560000000,active,,https://www.lautan-luas.com
 LUCK,Sentral Mitra Informatika Tbk.,Teknologi,Perangkat Keras & Peralatan Teknologi,Perangkat Komputer,Perangkat Komputer,Pengembangan,2018-11-28,715749640,active,,www.sentral.co.id
 LUCY,Lima Dua Lima Tiga Tbk.,Barang Konsumen Non-Primer,Jasa Konsumen,Pariwisata & Rekreasi,Rumah Makan,Akselerasi,2021-05-05,1514773893,active,,https://lucy-group.com/
@@ -749,7 +749,7 @@ PTBA,Bukit Asam (Persero) Tbk.,Energi,"Minyak, Gas & Batu Bara",Batu Bara,Produk
 PTDU,Djasa Ubersakti Tbk.,Infrastruktur,Konstruksi Bangunan,Konstruksi Bangunan,Konstruksi Bangunan,Pemantauan Khusus,2020-12-08,1500000000,active,,http://djasaubersakti.co.id/
 PTIS,Indo Straits Tbk.,Energi,"Minyak, Gas & Batu Bara",Batu Bara,Distribusi Batu Bara,Pengembangan,2011-07-12,550165300,active,,www.indostraits.co.id
 PTMP,Mitra Pack Tbk.,Perindustrian,Barang Perindustrian,Mesin,Mesin & Komponen Perindustrian,Pengembangan,2023-03-06,3169200000,active,,www.mitrapack.co.id
-PTMR,Master Print Tbk.,Barang Baku,Barang Baku,Wadah & Kemasan,Wadah & Kemasan,Pengembangan,2024-10-08,1907000000,active,,www.masterprint.co.id
+PTMR,Master Print Tbk.,Barang Baku,Barang Baku,Wadah & Kemasan,Wadah & Kemasan,Pengembangan,2024-10-08,1907000000,active,,https://www.masterprint.co.id
 PTPP,PP (Persero) Tbk.,Infrastruktur,Konstruksi Bangunan,Konstruksi Bangunan,Konstruksi Bangunan,Pengembangan,2013-03-20,6199897354,active,,https://www.ptpp.co.id
 PTPS,Pulau Subur Tbk.,Barang Konsumen Primer,Makanan & Minuman,Produk Makanan Pertanian,Perkebunan & Tanaman Pangan,Pengembangan,2023-10-09,2167514856,active,,www.pulausubur.com
 PTPW,Pratama Widya Tbk.,Infrastruktur,Konstruksi Bangunan,Konstruksi Bangunan,Konstruksi Bangunan,Pengembangan,2020-02-07,878187500,active,,www.pratamawidya.com
@@ -971,7 +971,7 @@ WIIM,Wismilak Inti Makmur Tbk.,Barang Konsumen Primer,Rokok,Rokok,Rokok,Utama,20
 WIKA,Wijaya Karya (Persero) Tbk.,Infrastruktur,Konstruksi Bangunan,Konstruksi Bangunan,Konstruksi Bangunan,Pengembangan,2007-10-29,39873063858,active,,https://www.wika.co.id
 WINE,Hatten Bali Tbk.,Barang Konsumen Primer,Makanan & Minuman,Minuman,Minuman Keras,Pengembangan,2023-01-10,2710000000,active,,https://www.hattenbali.co.id
 WINR,Winner Nusantara Jaya Tbk.,Properti & Real Estat,Properti & Real Estat,Pengelola & Pengembang Real Estat,Pengembang & Operator Real Estat,Pengembangan,2022-04-25,5235316030,active,,http://www.winnergroup.id/
-WINS,Wintermar Offshore Marine Tbk.,Energi,"Minyak, Gas & Batu Bara","Pendukung Minyak, Gas & Batu Bara","Jasa & Perlengkapan Minyak, Gas & Batu Bara",Utama,2010-11-29,4523065893,active,,www.wintermar.com
+WINS,Wintermar Offshore Marine Tbk.,Energi,"Minyak, Gas & Batu Bara","Pendukung Minyak, Gas & Batu Bara","Jasa & Perlengkapan Minyak, Gas & Batu Bara",Utama,2010-11-29,4523065893,active,,https://www.wintermar.com
 WIRG,WIR ASIA Tbk.,Teknologi,Perangkat Lunak & Jasa TI,Perangkat Lunak,Perangkat Lunak,Pengembangan,2022-04-04,11938622394,active,,https://www.wir.group
 WMPP,Widodo Makmur Perkasa Tbk.,Barang Konsumen Primer,Makanan & Minuman,Produk Makanan Pertanian,"Ikan, Daging & Produk Unggas",Pengembangan,2021-12-06,29419000000,active,,https://widodomakmurperkasa.co.id/
 WMUU,Widodo Makmur Unggas Tbk.,Barang Konsumen Primer,Makanan & Minuman,Produk Makanan Pertanian,"Ikan, Daging & Produk Unggas",Pengembangan,2021-02-02,12941176500,active,,www.widodomakmurunggas.co.id
